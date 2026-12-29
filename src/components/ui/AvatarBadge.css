@@ -1,0 +1,46 @@
+.avatar {
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar--sm {
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+
+.avatar--md {
+  width: 40px;
+  height: 40px;
+  font-size: 12px;
+}
+
+.avatar--lg {
+  width: 48px;
+  height: 48px;
+  font-size: 14px;
+}
+
+.avatar--male {
+  background-color: var(--color-blue-tint);
+  border-color: var(--color-blue-border);
+  color: var(--color-blue-soft);
+}
+
+.avatar--female {
+  background-color: var(--color-pink-tint);
+  border-color: var(--color-pink-border);
+  color: var(--color-pink-soft);
+}

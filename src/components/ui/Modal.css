@@ -1,0 +1,130 @@
+.modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+@media (min-width: 640px) {
+  .modal-root {
+    align-items: center;
+    padding: 16px;
+  }
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal-panel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-height: 92dvh;
+  background-color: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: 22px 22px 0 0;
+  box-shadow: var(--shadow-modal);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text);
+}
+
+@media (min-width: 640px) {
+  .modal-panel {
+    max-width: 500px;
+    border-radius: var(--radius-2xl);
+  }
+  .modal-panel--sm {
+    max-width: 430px;
+  }
+  .modal-panel--lg {
+    max-width: 680px;
+  }
+}
+
+.modal-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 480px) {
+  .modal-header {
+    padding: 16px 20px;
+    gap: 12px;
+  }
+}
+
+.modal-header__eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-pink-soft);
+}
+
+.modal-header__eyebrow--emerald {
+  color: var(--color-emerald-soft);
+}
+
+.modal-header__eyebrow--blue {
+  color: var(--color-blue-soft);
+}
+
+.modal-header__title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-white);
+  margin-top: 2px;
+}
+
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 12px;
+  flex: 1;
+}
+
+@media (min-width: 480px) {
+  .modal-body {
+    padding: 20px;
+    gap: 14px;
+  }
+}
+
+.modal-footer {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background-color: rgba(16, 23, 42, 0.78);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 480px) {
+  .modal-footer {
+    padding: 14px 20px;
+    gap: 10px;
+  }
+}
+
+.modal-footer > .btn {
+  flex: 1;
+}

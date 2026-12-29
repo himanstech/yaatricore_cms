@@ -1,0 +1,12 @@
+/* PaymentsView styles */
+.payment-mobile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.payment-mobile-card__footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}

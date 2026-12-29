@@ -1,0 +1,4 @@
+/* EmailComposerModal styles */
+.email-composer__recipient strong {
+  color: var(--color-white);
+}

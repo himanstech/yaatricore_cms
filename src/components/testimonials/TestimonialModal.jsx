@@ -1,0 +1,231 @@
+'use client';
+
+import './TestimonialModal.css';
+
+import { useEffect, useState } from 'react';
+import Modal from '@/components/ui/Modal';
+import AvatarBadge from '@/components/ui/AvatarBadge';
+import { CATEGORY_MAP } from '@/data/constants';
+
+export default function TestimonialModal({ isOpen, onClose, existing, events, onSave }) {
+  const categories = Object.keys(CATEGORY_MAP);
+  const [draft, setDraft] = useState({
+    quote: '',
+    customerName: '',
+    avatarType: 'female',
+    avatarUrl: '',
+    category: categories[0],
+    eventId: '',
+    eventTitle: '',
+    location: '',
+    status: 'Published',
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (existing) {
+      const linked = events.find((e) => e.id === existing.eventId);
+      setDraft({
+        ...existing,
+        category: linked?.category || existing.category || categories[0],
+      });
+    } else {
+      const firstEv = events.find((e) => e.category === categories[0]) || events[0];
+      setDraft({
+        quote: '',
+        customerName: '',
+        avatarType: 'female',
+        avatarUrl: '',
+        category: firstEv?.category || categories[0],
+        eventId: firstEv?.id || '',
+        eventTitle: firstEv?.title || '',
+        location: firstEv?.city || '',
+        status: 'Published',
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, existing, events]);
+
+  const filteredEvents = events.filter((e) => e.category === draft.category);
+
+  const onCategoryChange = (category) => {
+    const firstEv = events.find((e) => e.category === category);
+    setDraft((prev) => ({
+      ...prev,
+      category,
+      eventId: firstEv?.id || '',
+      eventTitle: firstEv?.title || '',
+      location: firstEv?.city || '',
+    }));
+  };
+
+  const onEventChange = (eventId) => {
+    const ev = events.find((e) => e.id === eventId);
+    setDraft((prev) => ({
+      ...prev,
+      eventId,
+      eventTitle: ev?.title || '',
+      location: ev?.city || '',
+    }));
+  };
+
+  const handleAvatarUpload = (e) => {
+    const file = (e.target.files || [])[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => setDraft((prev) => ({ ...prev, avatarUrl: ev.target.result }));
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!draft.quote.trim() || !draft.customerName.trim()) return;
+    const linked = events.find((ev) => ev.id === draft.eventId);
+    onSave(existing?.id || null, {
+      ...draft,
+      quote: draft.quote.trim(),
+      customerName: draft.customerName.trim(),
+      category: linked ? linked.category : draft.category,
+      eventId: linked ? linked.id : draft.eventId,
+      eventTitle: linked ? linked.title : draft.eventTitle || 'Custom Trip',
+      location: linked ? linked.city : draft.location || 'India',
+    });
+    onClose();
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      eyebrow="Customer Testimonial"
+      title={existing ? 'Edit Testimonial' : 'Add Testimonial'}
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="modal-body">
+          <div className="field">
+            <label className="field__label">Customer Review / Quote *</label>
+            <textarea
+              rows={3}
+              className="textarea"
+              required
+              value={draft.quote}
+              onChange={(e) => setDraft((prev) => ({ ...prev, quote: e.target.value }))}
+              placeholder="What did the customer say about their trip or event?"
+            />
+          </div>
+
+          <div className="upload-panel">
+            <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-slate-400)' }}>
+              Customer Name &amp; Avatar
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <AvatarBadge
+                name={draft.customerName || 'CN'}
+                avatarUrl={draft.avatarUrl}
+                avatarType={draft.avatarType}
+                size="lg"
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="row-actions" style={{ gap: 6 }}>
+                  <button
+                    type="button"
+                    className={`btn btn--sm ${
+                      draft.avatarType === 'female' && !draft.avatarUrl
+                        ? 'btn--primary'
+                        : 'btn--secondary'
+                    }`}
+                    onClick={() => setDraft((prev) => ({ ...prev, avatarType: 'female', avatarUrl: '' }))}
+                  >
+                    Female icon
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn--sm ${
+                      draft.avatarType === 'male' && !draft.avatarUrl
+                        ? 'btn--primary'
+                        : 'btn--secondary'
+                    }`}
+                    onClick={() => setDraft((prev) => ({ ...prev, avatarType: 'male', avatarUrl: '' }))}
+                  >
+                    Male icon
+                  </button>
+                </div>
+                <label className="btn btn--secondary btn--sm" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>
+                  Upload avatar
+                  <input type="file" accept="image/*" className="sr-only" onChange={handleAvatarUpload} />
+                </label>
+              </div>
+            </div>
+            <div className="field">
+              <label className="field__label">Customer Name *</label>
+              <input
+                type="text"
+                className="input"
+                required
+                value={draft.customerName}
+                onChange={(e) => setDraft((prev) => ({ ...prev, customerName: e.target.value }))}
+                placeholder="e.g. Priya Sharma"
+              />
+            </div>
+          </div>
+
+          <div className="grid-2">
+            <div className="field">
+              <label className="field__label">Category *</label>
+              <select
+                className="select"
+                value={draft.category}
+                onChange={(e) => onCategoryChange(e.target.value)}
+              >
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label className="field__label">Tour or Event *</label>
+              <select
+                className="select"
+                value={draft.eventId}
+                onChange={(e) => onEventChange(e.target.value)}
+              >
+                {filteredEvents.length > 0 ? (
+                  filteredEvents.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No tours/events in this category</option>
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label className="field__label">Status</label>
+            <select
+              className="select"
+              value={draft.status}
+              onChange={(e) => setDraft((prev) => ({ ...prev, status: e.target.value }))}
+            >
+              <option value="Published">Published</option>
+              <option value="Draft">Draft</option>
+            </select>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button type="button" className="btn btn--secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn btn--primary">
+            {existing ? 'Save Changes' : 'Add Testimonial'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

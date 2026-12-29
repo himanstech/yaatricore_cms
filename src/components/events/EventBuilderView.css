@@ -1,0 +1,126 @@
+.stepper {
+  background-color: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 5px;
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.stepper__btn {
+  flex: 1;
+  min-width: max-content;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-slate-400);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+@media (min-width: 640px) {
+  .stepper {
+    padding: 6px;
+    gap: 6px;
+  }
+  .stepper__btn {
+    padding: 10px 16px;
+    font-size: 12px;
+  }
+}
+
+.stepper__btn:hover {
+  color: var(--color-white);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.stepper__btn--active {
+  background-color: var(--color-pink);
+  color: var(--color-white);
+  box-shadow: var(--shadow-pink);
+}
+
+.stepper-footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 479px) {
+  .stepper-footer > .btn {
+    flex: 1;
+    padding: 0 12px;
+  }
+}
+
+.time-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.time-picker-row .select {
+  text-align: center;
+  font-weight: 700;
+  padding: 0 6px;
+}
+
+.time-picker-row__ampm {
+  width: 68px;
+  flex-shrink: 0;
+  border-color: var(--color-pink-border);
+  background-color: var(--color-pink-tint);
+  color: var(--color-pink-soft);
+}
+
+@media (min-width: 480px) {
+  .time-picker-row {
+    gap: 8px;
+  }
+  .time-picker-row__ampm {
+    width: 84px;
+  }
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.tag-chip--inc {
+  background-color: var(--color-emerald-tint);
+  border-color: var(--color-emerald-border);
+  color: var(--color-emerald-soft);
+}
+
+.tag-chip--exc {
+  background-color: var(--color-rose-tint);
+  border-color: var(--color-rose-border);
+  color: var(--color-rose-soft);
+}
+
+.tag-chip__remove {
+  background: none;
+  border: none;
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}

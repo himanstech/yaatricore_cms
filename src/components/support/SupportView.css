@@ -1,0 +1,19 @@
+/* SupportView styles */
+.support-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.support-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.support-card__footer {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}

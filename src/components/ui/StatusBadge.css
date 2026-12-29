@@ -1,0 +1,58 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.badge--sm {
+  font-size: 10px;
+  padding: 2px 8px;
+}
+
+.badge--success {
+  background-color: var(--color-emerald-tint);
+  border-color: var(--color-emerald-border);
+  color: var(--color-emerald-soft);
+}
+
+.badge--warning {
+  background-color: var(--color-amber-tint);
+  border-color: var(--color-amber-border);
+  color: var(--color-amber);
+}
+
+.badge--danger {
+  background-color: var(--color-rose-tint);
+  border-color: var(--color-rose-border);
+  color: var(--color-rose-soft);
+}
+
+.badge--pink {
+  background-color: var(--color-pink-tint);
+  border-color: var(--color-pink-border);
+  color: var(--color-pink-soft);
+}
+
+.badge--blue {
+  background-color: var(--color-blue-tint);
+  border-color: var(--color-blue-border);
+  color: var(--color-blue-soft);
+}
+
+.badge--purple {
+  background-color: var(--color-purple-tint);
+  border-color: var(--color-purple-border);
+  color: var(--color-purple-soft);
+}
+
+.badge--neutral {
+  background-color: rgba(100, 116, 139, 0.16);
+  border-color: rgba(100, 116, 139, 0.32);
+  color: var(--color-slate-300);
+}

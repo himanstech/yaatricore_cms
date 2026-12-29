@@ -1,0 +1,25 @@
+/* LeadsView styles */
+.lead-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.lead-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.lead-card__quote {
+  font-size: 11px;
+  color: var(--color-slate-300);
+  font-style: italic;
+}
+
+.lead-card__footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}

@@ -1,0 +1,26 @@
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-dark);
+  border: 1px solid var(--color-border);
+}
+
+.segmented__btn {
+  height: 38px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--color-slate-400);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.segmented__btn--active {
+  background-color: var(--color-pink);
+  color: var(--color-white);
+}

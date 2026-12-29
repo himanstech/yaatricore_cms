@@ -1,0 +1,11 @@
+/* ReceiptModal styles */
+.receipt-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.receipt-status {
+  display: flex;
+  justify-content: center;
+}

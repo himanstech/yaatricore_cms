@@ -1,0 +1,4 @@
+/* WhatsappComposerModal styles */
+.wa-composer__recipient strong {
+  color: var(--color-white);
+}

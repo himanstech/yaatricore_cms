@@ -1,0 +1,82 @@
+/* ==========================================================================
+   YatraCore Admin CMS — Theme Tokens
+   Matched directly to https://yatra.himanstech.com
+   ========================================================================== */
+
+:root {
+  --font-sans: var(--font-inter), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Core Dark Surfaces */
+  --color-bg-deep: #0b1020;
+  --color-bg-dark: #10172a;
+  --color-bg-card: #162038;
+  --color-bg-card-hover: #1b2847;
+  --color-border: #263352;
+  --color-border-strong: #33456d;
+
+  /* Signature Brand & Accent Colors */
+  --color-pink: #ff3d9a;
+  --color-pink-hover: #ec4899;
+  --color-pink-soft: #ff7ab9;
+  --color-pink-tint: rgba(255, 61, 154, 0.14);
+  --color-pink-border: rgba(255, 61, 154, 0.35);
+
+  --color-blue: #2563eb;
+  --color-blue-hover: #3b82f6;
+  --color-blue-soft: #60a5fa;
+  --color-blue-tint: rgba(37, 99, 235, 0.16);
+  --color-blue-border: rgba(59, 130, 246, 0.35);
+
+  /* Semantic Status Colors */
+  --color-emerald: #10b981;
+  --color-emerald-hover: #059669;
+  --color-emerald-soft: #34d399;
+  --color-emerald-light: #6ee7b7;
+  --color-emerald-tint: rgba(16, 185, 129, 0.14);
+  --color-emerald-border: rgba(52, 211, 153, 0.32);
+
+  --color-amber: #fbbf24;
+  --color-amber-soft: #fcd34d;
+  --color-amber-tint: rgba(251, 191, 36, 0.13);
+  --color-amber-border: rgba(251, 191, 36, 0.32);
+
+  --color-rose: #f43f5e;
+  --color-rose-soft: #fb7185;
+  --color-rose-dark: #e11d48;
+  --color-rose-tint: rgba(244, 63, 94, 0.14);
+  --color-rose-border: rgba(244, 63, 94, 0.34);
+
+  --color-purple: #a855f7;
+  --color-purple-soft: #c084fc;
+  --color-purple-tint: rgba(168, 85, 247, 0.14);
+  --color-purple-border: rgba(168, 85, 247, 0.34);
+
+  /* Neutral Text & Borders */
+  --color-white: #ffffff;
+  --color-text: #f8fafc;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 26px;
+  --radius-full: 9999px;
+
+  /* Elevation */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-card: 0 8px 24px -8px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+  --shadow-pink: 0 8px 20px -6px rgba(255, 61, 154, 0.42);
+
+  /* Layout Dimensions */
+  --sidebar-width: 256px;
+  --topbar-height: 64px;
+}
