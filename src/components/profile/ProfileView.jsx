@@ -9,7 +9,7 @@ import { useAdmin } from '@/context/AdminContext';
 import { getInitials } from '@/utils/formatters';
 
 export default function ProfileView() {
-  const { profile, userEmail, updateProfile, setActiveModal, showToast } = useAdmin();
+  const { profile, userEmail, updateProfile, setActiveModal } = useAdmin();
   const [editing, setEditing] = useState(false);
   const [adminName, setAdminName] = useState(profile.adminName);
   const [gender, setGender] = useState(profile.gender);
@@ -24,33 +24,26 @@ export default function ProfileView() {
     setEditing(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateProfile({
+    const res = await updateProfile({
       adminName: adminName.trim(),
       gender,
       email: email.trim(),
       phone: phone.trim(),
     });
-    setEditing(false);
-    showToast('Profile Saved', 'Your personal details have been updated.', 'success');
+    if (res?.ok) setEditing(false);
   };
 
-  const handleAvatarUpload = (e) => {
+  const handleAvatarUpload = async (e) => {
     const file = (e.target.files || [])[0];
     e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      updateProfile({ avatarUrl: ev.target.result });
-      showToast('Photo Updated', 'Profile picture updated.', 'success');
-    };
-    reader.readAsDataURL(file);
+    await updateProfile({ adminName: profile.adminName }, file);
   };
 
-  const handleRemoveAvatar = () => {
-    updateProfile({ avatarUrl: '' });
-    showToast('Photo Removed', 'Reverted to initials.', 'info');
+  const handleRemoveAvatar = async () => {
+    await updateProfile({ avatarUrl: '' });
   };
 
   return (

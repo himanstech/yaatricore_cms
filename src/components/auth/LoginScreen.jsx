@@ -7,22 +7,25 @@ import { Globe } from 'lucide-react';
 import { useAdmin } from '@/context/AdminContext';
 
 export default function LoginScreen() {
-  const { login, userEmail, password, setActiveModal } = useAdmin();
-  const [email, setEmail] = useState(userEmail || 'admin@himalayantrails.in');
-  const [pw, setPw] = useState(password || 'admin123');
+  const { login, setActiveModal } = useAdmin();
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim() || !pw) {
       setError('Please enter both email address and password.');
       return;
     }
-    const res = login(email.trim(), pw);
+    setError('');
+    setSubmitting(true);
+    const res = await login(email.trim(), pw);
+    setSubmitting(false);
     if (!res.ok) setError(res.error);
-    else setError('');
   };
 
   return (
@@ -54,9 +57,10 @@ export default function LoginScreen() {
               type="email"
               className="input"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
+              placeholder="admin@yatracore.in"
             />
           </div>
 
@@ -70,6 +74,7 @@ export default function LoginScreen() {
                 type={showPw ? 'text' : 'password'}
                 className="input input--pw"
                 required
+                autoComplete="current-password"
                 value={pw}
                 onChange={(e) => setPw(e.target.value)}
                 placeholder="Enter your password"
@@ -104,14 +109,13 @@ export default function LoginScreen() {
             </button>
           </div>
 
-          <button type="submit" className="btn btn--primary btn--lg btn--block">
-            Sign In to Console
+          <button
+            type="submit"
+            className="btn btn--primary btn--lg btn--block"
+            disabled={submitting}
+          >
+            {submitting ? 'Signing In...' : 'Sign In to Console'}
           </button>
-
-          <div className="login-card__demo">
-            Demo: <span className="login-card__mono">admin@himalayantrails.in</span> /{' '}
-            <span className="login-card__mono">{password}</span>
-          </div>
         </form>
       </div>
     </div>

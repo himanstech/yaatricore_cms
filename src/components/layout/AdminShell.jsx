@@ -22,7 +22,7 @@ export default function AdminShell({
   containerSize = 'default',
   children,
 }) {
-  const { isAuthenticated, activeModal, setActiveModal, logout } = useAdmin();
+  const { authReady, isAuthenticated, activeModal, setActiveModal, logout } = useAdmin();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const containerClass =
@@ -31,6 +31,16 @@ export default function AdminShell({
       : containerSize === 'profile'
       ? 'page-container page-container--profile'
       : 'page-container';
+
+  if (!authReady) {
+    return (
+      <div className="login-screen">
+        <div className="card card--padded" style={{ textAlign: 'center', fontSize: 13 }}>
+          Loading YatraCore Admin Console...
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (

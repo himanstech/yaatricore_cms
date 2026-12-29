@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminShell from '@/components/layout/AdminShell';
 import { useAdmin } from '@/context/AdminContext';
-import { CATEGORY_MAP, SUBCATEGORY_STEP2_HINTS } from '@/data/constants';
 import {
   calcGst,
   calcTotal,
@@ -21,7 +20,12 @@ const MINS = ['00', '15', '30', '45'];
 
 export default function EventBuilderView({ editEventId = null }) {
   const router = useRouter();
-  const { events, createEvent, updateEvent, showToast } = useAdmin();
+  const { events, meta, createEvent, updateEvent, uploadImage, uploadImages, showToast } = useAdmin();
+  const categoryMap = meta?.subcategories || {};
+  const subcategoryHints = meta?.subcategoryTips || {};
+  const categoryNames = Array.isArray(meta?.categories) && meta.categories.length
+    ? meta.categories
+    : Object.keys(categoryMap);
 
   const existing = editEventId ? events.find((e) => e.id === editEventId) : null;
   const [draft, setDraft] = useState(() =>
@@ -34,7 +38,7 @@ export default function EventBuilderView({ editEventId = null }) {
 
   const isEdit = Boolean(existing);
   const isSingleDay = isSingleDayCategory(draft.category);
-  const hint = SUBCATEGORY_STEP2_HINTS[draft.subcategory] || 'Add helpful details for guests.';
+  const hint = subcategoryHints[draft.subcategory] || 'Add helpful details for guests.';
 
   const steps = [
     '1. Basic Info',
@@ -46,7 +50,7 @@ export default function EventBuilderView({ editEventId = null }) {
   const update = (patch) => setDraft((prev) => ({ ...prev, ...patch }));
 
   const onCategoryChange = (cat) => {
-    const firstSub = (CATEGORY_MAP[cat] && CATEGORY_MAP[cat][0]) || '';
+    const firstSub = (categoryMap[cat] && categoryMap[cat][0]) || '';
     update({
       category: cat,
       subcategory: firstSub,
@@ -77,7 +81,7 @@ export default function EventBuilderView({ editEventId = null }) {
     clear('');
   };
 
-  const handleCoverUpload = (e) => {
+  const handleCoverUpload = async (e) => {
     const file = Array.from(e.target.files || [])[0];
     e.target.value = '';
     if (!file) return;
@@ -86,17 +90,18 @@ export default function EventBuilderView({ editEventId = null }) {
       showToast('Unsupported File', 'Please select a valid image file (JPG, PNG, or WebP).', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      update({ coverImage: ev.target.result });
-      showToast('Cover Photo Added', 'Cover photo uploaded (1/1).', 'success');
-    };
-    reader.onerror = () =>
-      showToast('Upload Failed', 'Could not read the selected cover image.', 'error');
-    reader.readAsDataURL(file);
+    try {
+      const media = await uploadImage(file, { folder: 'events', label: draft.title || file.name });
+      if (media?.url) {
+        update({ coverImage: media.url, coverImagePublicId: media.publicId || '' });
+        showToast('Cover Photo Uploaded', 'Saved to Cloudinary (1/1).', 'success');
+      }
+    } catch {
+      // toast shown by uploadImage
+    }
   };
 
-  const processGalleryFiles = (files) => {
+  const processGalleryFiles = async (files) => {
     const rawFiles = Array.from(files || []);
     const imgExtRe = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i;
     const imageFiles = rawFiles.filter(
@@ -124,48 +129,30 @@ export default function EventBuilderView({ editEventId = null }) {
     }
     const toAdd = imageFiles.slice(0, remaining);
     const skipped = imageFiles.length - toAdd.length;
-    const results = [];
-    let done = 0;
-
-    toAdd.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        results.push(ev.target.result);
-        done++;
-        if (done === toAdd.length) {
-          const nextGallery = [...current, ...results];
-          update({ galleryImages: nextGallery });
-          if (skipped > 0) {
-            showToast(
-              'Limit Reached',
-              `Limit is 5 images. Added ${results.length} photo(s); skipped ${skipped} extra.`,
-              'warning'
-            );
-          } else {
-            showToast(
-              'Photos Added',
-              `Added ${results.length} image(s) to gallery (${nextGallery.length}/${MAX_GALLERY}).`,
-              'success'
-            );
-          }
-        }
-      };
-      reader.onerror = () => {
-        done++;
-        if (done === toAdd.length) {
-          if (results.length) {
-            update({ galleryImages: [...current, ...results] });
-            showToast('Partial Upload', `Added ${results.length} photo(s); some files failed.`, 'warning');
-          } else {
-            showToast('Upload Failed', 'Could not read the selected image file(s).', 'error');
-          }
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+    try {
+      const uploaded = await uploadImages(toAdd, 'events');
+      const urls = uploaded.map((m) => m.url).filter(Boolean);
+      const nextGallery = [...current, ...urls];
+      update({ galleryImages: nextGallery });
+      if (skipped > 0) {
+        showToast(
+          'Limit Reached',
+          `Limit is 5 images. Added ${urls.length} photo(s); skipped ${skipped} extra.`,
+          'warning'
+        );
+      } else {
+        showToast(
+          'Photos Uploaded',
+          `Uploaded ${urls.length} image(s) to Cloudinary (${nextGallery.length}/${MAX_GALLERY}).`,
+          'success'
+        );
+      }
+    } catch {
+      // toast shown by uploadImages
+    }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!draft.title.trim()) {
       setStep(1);
       showToast('Title Required', 'Please enter a Title in Step 1.', 'error');
@@ -181,11 +168,11 @@ export default function EventBuilderView({ editEventId = null }) {
       capacity: Number(draft.capacity) || 10,
     };
     if (isEdit) {
-      updateEvent(existing.id, payload);
-      router.push(`/events/${existing.id}`);
+      const ok = await updateEvent(existing.id, payload);
+      if (ok) router.push(`/events/${existing.id}`);
     } else {
-      createEvent(payload);
-      router.push('/events');
+      const id = await createEvent(payload);
+      if (id) router.push('/events');
     }
   };
 
@@ -221,7 +208,7 @@ export default function EventBuilderView({ editEventId = null }) {
                 value={draft.category}
                 onChange={(e) => onCategoryChange(e.target.value)}
               >
-                {Object.keys(CATEGORY_MAP).map((c) => (
+                {categoryNames.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -235,7 +222,7 @@ export default function EventBuilderView({ editEventId = null }) {
                 value={draft.subcategory}
                 onChange={(e) => update({ subcategory: e.target.value })}
               >
-                {(CATEGORY_MAP[draft.category] || []).map((sub) => (
+                {(categoryMap[draft.category] || []).map((sub) => (
                   <option key={sub} value={sub}>
                     {sub}
                   </option>

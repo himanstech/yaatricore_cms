@@ -9,19 +9,20 @@ import AvatarBadge from '@/components/ui/AvatarBadge';
 import MediaLibraryModal from './MediaLibraryModal';
 import BlogPreviewModal from './BlogPreviewModal';
 import { useAdmin } from '@/context/AdminContext';
-import { BLOG_CATEGORIES, BLOG_FALLBACK_COLORS } from '@/data/constants';
 import { defaultBlogDraft, evaluateBlogSeo, slugify } from '@/utils/formatters';
 
 export default function BlogEditorView({ editBlogId = null }) {
   const router = useRouter();
-  const { blogs, profile, createBlog, updateBlog, showToast } = useAdmin();
+  const { blogs, meta, profile, createBlog, updateBlog, uploadImage, showToast } = useAdmin();
+  const blogCategories = meta?.blogCategories || [];
+  const fallbackColors = meta?.fallbackColors || [];
   const textareaRef = useRef(null);
 
   const existing = editBlogId ? blogs.find((b) => b.id === editBlogId) : null;
   const [draft, setDraft] = useState(() =>
     existing
       ? JSON.parse(JSON.stringify(existing))
-      : defaultBlogDraft(profile.adminName || 'Raghavendra Thakur')
+      : defaultBlogDraft(profile.adminName || '')
   );
   const [slugManual, setSlugManual] = useState(Boolean(existing));
   const [mediaOpen, setMediaOpen] = useState(false);
@@ -56,42 +57,44 @@ export default function BlogEditorView({ editBlogId = null }) {
     }, 0);
   };
 
-  const handleCoverUpload = (e) => {
+  const handleCoverUpload = async (e) => {
     const file = (e.target.files || [])[0];
     e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      update({ coverImage: ev.target.result });
-      showToast('Cover Uploaded', 'Blog cover image updated.', 'success');
-    };
-    reader.readAsDataURL(file);
+    try {
+      const media = await uploadImage(file, { folder: 'blogs', label: draft.title || file.name });
+      if (media?.url) {
+        update({ coverImage: media.url, coverImagePublicId: media.publicId || '' });
+        showToast('Cover Uploaded', 'Blog cover saved to Cloudinary.', 'success');
+      }
+    } catch {}
   };
 
-  const handleAvatarUpload = (e) => {
+  const handleAvatarUpload = async (e) => {
     const file = (e.target.files || [])[0];
     e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      update({ avatarUrl: ev.target.result });
-      showToast('Avatar Uploaded', 'Author avatar updated.', 'success');
-    };
-    reader.readAsDataURL(file);
+    try {
+      const media = await uploadImage(file, { folder: 'avatars', label: draft.authorName || 'Author' });
+      if (media?.url) {
+        update({ avatarUrl: media.url, avatarPublicId: media.publicId || '' });
+        showToast('Avatar Uploaded', 'Author avatar saved to Cloudinary.', 'success');
+      }
+    } catch {}
   };
 
-  const save = (status) => {
+  const save = async (status) => {
     if (!draft.title.trim()) {
       showToast('Title Required', 'Please enter a blog title.', 'error');
       return;
     }
     const payload = { ...draft, title: draft.title.trim(), status };
     if (existing) {
-      updateBlog(existing.id, payload);
-      router.push(`/blog/${existing.id}`);
+      const ok = await updateBlog(existing.id, payload);
+      if (ok) router.push(`/blog/${existing.id}`);
     } else {
-      const id = createBlog(payload);
-      router.push(`/blog/${id}`);
+      const id = await createBlog(payload);
+      if (id) router.push(`/blog/${id}`);
     }
   };
 
@@ -361,7 +364,7 @@ export default function BlogEditorView({ editBlogId = null }) {
             <div className="field">
               <label className="field__label">Fallback cover colour</label>
               <div className="color-swatches">
-                {BLOG_FALLBACK_COLORS.map((c) => (
+                {fallbackColors.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -455,7 +458,7 @@ export default function BlogEditorView({ editBlogId = null }) {
                 value={draft.category}
                 onChange={(e) => update({ category: e.target.value })}
               >
-                {BLOG_CATEGORIES.map((c) => (
+                {blogCategories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

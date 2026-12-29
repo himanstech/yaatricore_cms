@@ -11,13 +11,13 @@ import Pagination from '@/components/ui/Pagination';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import ReceiptModal from './ReceiptModal';
 import { useAdmin } from '@/context/AdminContext';
-import { PAYMENT_STATUSES } from '@/data/constants';
-import { exportPaymentsCSV, inr } from '@/utils/formatters';
+import { inr } from '@/utils/formatters';
 
 const PER_PAGE = 5;
 
 export default function PaymentsView() {
-  const { bookings, events, processRefund, cancelPendingBooking, showToast } = useAdmin();
+  const { bookings, events, meta, processRefund, cancelPendingBooking, exportBookingsCsv } = useAdmin();
+  const paymentStatuses = meta?.paymentFilterStatuses || ['All'];
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
@@ -94,20 +94,13 @@ export default function PaymentsView() {
               setPage(1);
             }}
           >
-            {PAYMENT_STATUSES.map((st) => (
+            {paymentStatuses.map((st) => (
               <option key={st} value={st}>
                 {st}
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={() => {
-              exportPaymentsCSV(bookings, events);
-              showToast('CSV Exported', 'yatracore_payment_records.csv downloaded.', 'success');
-            }}
-          >
+          <button type="button" className="btn btn--primary" onClick={exportBookingsCsv}>
             Export CSV
           </button>
         </div>

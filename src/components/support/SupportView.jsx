@@ -11,10 +11,10 @@ import EmailComposerModal from '@/components/messaging/EmailComposerModal';
 import WhatsappComposerModal from '@/components/messaging/WhatsappComposerModal';
 import CreateTicketModal from './CreateTicketModal';
 import { useAdmin } from '@/context/AdminContext';
-import { SUPPORT_STATUSES } from '@/data/constants';
 
 export default function SupportView() {
-  const { supportTickets, changeSupportStatus, createSupportTicket, showToast } = useAdmin();
+  const { supportTickets, meta, changeSupportStatus, createSupportTicket, showToast } = useAdmin();
+  const supportStatuses = meta?.supportStatuses || [];
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -67,7 +67,7 @@ export default function SupportView() {
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="All">All Statuses</option>
-              {SUPPORT_STATUSES.map((st) => (
+              {supportStatuses.map((st) => (
                 <option key={st} value={st}>
                   {st}
                 </option>
@@ -142,7 +142,7 @@ export default function SupportView() {
                     value={t.status}
                     onChange={(e) => changeSupportStatus(t.id, e.target.value)}
                   >
-                    {SUPPORT_STATUSES.map((st) => (
+                    {supportStatuses.map((st) => (
                       <option key={st} value={st}>
                         {st}
                       </option>
@@ -224,7 +224,7 @@ export default function SupportView() {
                         value={t.status}
                         onChange={(e) => changeSupportStatus(t.id, e.target.value)}
                       >
-                        {SUPPORT_STATUSES.map((st) => (
+                        {supportStatuses.map((st) => (
                           <option key={st} value={st}>
                             {st}
                           </option>
@@ -294,7 +294,7 @@ export default function SupportView() {
                     value={t.status}
                     onChange={(e) => changeSupportStatus(t.id, e.target.value)}
                   >
-                    {SUPPORT_STATUSES.map((st) => (
+                    {supportStatuses.map((st) => (
                       <option key={st} value={st}>
                         {st}
                       </option>

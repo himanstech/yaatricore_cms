@@ -13,7 +13,7 @@ import { useAdmin } from '@/context/AdminContext';
 import { fmtDateRange } from '@/utils/formatters';
 
 export default function LeadsView() {
-  const { leads, showToast } = useAdmin();
+  const { leads, messageLead } = useAdmin();
   const [search, setSearch] = useState('');
   const [view, setView] = useState('list');
   const [waLead, setWaLead] = useState(null);
@@ -293,7 +293,9 @@ export default function LeadsView() {
             ? `Hi ${waLead.fullName}! Thank you for your custom trip request to ${waLead.destination} (${waLead.travellers} pax). Our team is preparing a tailored itinerary for you. — YatraCore`
             : ''
         }
-        onSend={() => showToast('WhatsApp Sent!', `Message sent to ${waLead?.fullName}.`, 'success')}
+        onSend={({ body }) =>
+          waLead && messageLead(waLead.id, { channel: 'whatsapp', message: body })
+        }
       />
 
       <EmailComposerModal
@@ -307,7 +309,9 @@ export default function LeadsView() {
             ? `Hi ${emailLead.fullName},\n\nThank you for reaching out regarding your custom trip from ${emailLead.departureCity} to ${emailLead.destination} for ${emailLead.travellers} traveller(s).\n\nWe will share a personalized itinerary and quote shortly.\n\nWarm regards,\nYatraCore`
             : ''
         }
-        onSend={() => showToast('Email Sent!', `Email sent to ${emailLead?.fullName}.`, 'success')}
+        onSend={({ subject, body }) =>
+          emailLead && messageLead(emailLead.id, { channel: 'email', subject, message: body })
+        }
       />
     </AdminShell>
   );

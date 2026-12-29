@@ -92,7 +92,7 @@ export function defaultEventDraft() {
   };
 }
 
-export function defaultBlogDraft(authorName = 'Raghavendra Thakur') {
+export function defaultBlogDraft(authorName = '') {
   return {
     title: '',
     slug: '',

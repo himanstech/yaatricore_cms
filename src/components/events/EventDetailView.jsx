@@ -11,7 +11,6 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 import EmailComposerModal from '@/components/messaging/EmailComposerModal';
 import WhatsappComposerModal from '@/components/messaging/WhatsappComposerModal';
 import { useAdmin } from '@/context/AdminContext';
-import { EVENT_STATUSES } from '@/data/constants';
 import {
   calcGst,
   calcTotal,
@@ -27,11 +26,13 @@ export default function EventDetailView({ eventId }) {
   const {
     events,
     bookings,
+    meta,
     changeEventStatus,
     deleteEvent,
     markBookingsMessaged,
     processRefund,
   } = useAdmin();
+  const eventStatuses = meta?.eventStatuses || [];
 
   const ev = events.find((e) => e.id === eventId);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -174,7 +175,7 @@ export default function EventDetailView({ eventId }) {
               value={ev.status}
               onChange={(e) => changeEventStatus(ev.id, e.target.value)}
             >
-              {EVENT_STATUSES.map((st) => (
+              {eventStatuses.map((st) => (
                 <option key={st} value={st}>
                   {st}
                 </option>
@@ -589,11 +590,12 @@ export default function EventDetailView({ eventId }) {
         recipientText={emailModal?.label || ''}
         initialSubject={`Update regarding ${ev.title}`}
         templates={emailTemplates}
-        onSend={() => {
+        onSend={({ subject, body }) => {
           if (!emailModal) return;
           markBookingsMessaged(
             emailModal.targets.map((t) => t.id),
-            'email'
+            'email',
+            { subject, message: body }
           );
           if (emailModal.clearSelection) setSelectedIds([]);
         }}
@@ -607,11 +609,12 @@ export default function EventDetailView({ eventId }) {
         recipientText={waModal?.label || ''}
         initialBody={`Hi! Here is a quick update regarding ${ev.title} on ${fmtDate(ev.startDate)}.`}
         templates={waTemplates}
-        onSend={() => {
+        onSend={({ body }) => {
           if (!waModal) return;
           markBookingsMessaged(
             waModal.targets.map((t) => t.id),
-            'whatsapp'
+            'whatsapp',
+            { message: body }
           );
           if (waModal.clearSelection) setSelectedIds([]);
         }}

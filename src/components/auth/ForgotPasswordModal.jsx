@@ -7,35 +7,45 @@ import Modal from '@/components/ui/Modal';
 import { useAdmin } from '@/context/AdminContext';
 
 export default function ForgotPasswordModal({ isOpen, onClose }) {
-  const { userEmail, resetOtp, resetEmail, startPasswordReset, completePasswordReset } =
-    useAdmin();
+  const { userEmail, resetEmail, startPasswordReset, completePasswordReset } = useAdmin();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState(resetEmail || userEmail || '');
   const [otp, setOtp] = useState('');
+  const [devOtp, setDevOtp] = useState('');
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const handleClose = () => {
     setStep(1);
     setOtp('');
+    setDevOtp('');
     setNewPw('');
     setConfirmPw('');
     setError('');
+    setBusy(false);
     onClose();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
     if (step === 1) {
       if (!email.trim()) return;
-      startPasswordReset(email.trim());
+      setBusy(true);
+      const res = await startPasswordReset(email.trim());
+      setBusy(false);
+      if (!res.ok) {
+        setError(res.error || 'Could not send reset OTP.');
+        return;
+      }
+      if (res.devOtpPreview) setDevOtp(res.devOtpPreview);
       setStep(2);
     } else if (step === 2) {
-      if (otp.trim() !== resetOtp) {
-        setError('Invalid verification code. Please check the 6-digit OTP and try again.');
+      if (!/^\d{6}$/.test(otp.trim())) {
+        setError('Please enter a valid 6-digit OTP.');
         return;
       }
       setStep(3);
@@ -48,11 +58,14 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
         setError('Passwords do not match. Please re-enter.');
         return;
       }
-      completePasswordReset(newPw);
-      setStep(1);
-      setOtp('');
-      setNewPw('');
-      setConfirmPw('');
+      setBusy(true);
+      const res = await completePasswordReset(resetEmail || email.trim(), otp.trim(), newPw);
+      setBusy(false);
+      if (!res.ok) {
+        setError(res.error || 'Invalid or expired OTP.');
+        return;
+      }
+      handleClose();
     }
   };
 
@@ -72,7 +85,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
 
           {step === 1 && (
             <>
-              <p style={{ color: 'var(--color-slate-300)', lineHeight: 1.55 }}>
+              <p className="forgot-copy">
                 Enter your registered admin email address and we will send you a 6-digit verification
                 code.
               </p>
@@ -87,7 +100,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@himalayantrails.in"
+                  placeholder="admin@yatracore.in"
                 />
               </div>
             </>
@@ -97,14 +110,17 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
             <>
               <div className="callout callout--blue">
                 <div>
-                  Code sent to <strong style={{ color: 'var(--color-white)' }}>{resetEmail}</strong>
+                  Code sent to{' '}
+                  <strong style={{ color: 'var(--color-white)' }}>{resetEmail || email}</strong>
                 </div>
-                <div style={{ marginTop: 6, fontSize: 11 }}>
-                  Demo OTP:{' '}
-                  <span className="mono-chip" style={{ fontSize: 13, letterSpacing: '0.12em' }}>
-                    {resetOtp}
-                  </span>
-                </div>
+                {devOtp && (
+                  <div style={{ marginTop: 6, fontSize: 11 }}>
+                    Dev OTP:{' '}
+                    <span className="mono-chip" style={{ fontSize: 13, letterSpacing: '0.12em' }}>
+                      {devOtp}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="field">
                 <label htmlFor="fp-otp" className="field__label">
@@ -115,20 +131,22 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
                   type="text"
                   inputMode="numeric"
                   maxLength={6}
-                  className="input"
+                  className="input forgot-otp-input"
                   required
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
                   placeholder="Enter 6-digit code"
-                  style={{ letterSpacing: '0.25em', fontWeight: 700, textAlign: 'center' }}
                 />
               </div>
-              <div className="login-card__row">
+              <div className="forgot-resend-row">
                 <span style={{ color: 'var(--color-slate-400)' }}>Didn&apos;t receive the code?</span>
                 <button
                   type="button"
                   className="text-link"
-                  onClick={() => startPasswordReset(resetEmail || email)}
+                  onClick={async () => {
+                    const res = await startPasswordReset(resetEmail || email.trim());
+                    if (res.devOtpPreview) setDevOtp(res.devOtpPreview);
+                  }}
                 >
                   Resend code
                 </button>
@@ -138,9 +156,9 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
 
           {step === 3 && (
             <>
-              <p style={{ color: 'var(--color-slate-300)', lineHeight: 1.55 }}>
+              <p className="forgot-copy">
                 Choose a strong new password for{' '}
-                <strong style={{ color: 'var(--color-white)' }}>{resetEmail}</strong>.
+                <strong style={{ color: 'var(--color-white)' }}>{resetEmail || email}</strong>.
               </p>
               <div className="field">
                 <label htmlFor="fp-new" className="field__label">
@@ -183,8 +201,14 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
           >
             {step > 1 ? '← Back' : 'Cancel'}
           </button>
-          <button type="submit" className="btn btn--primary">
-            {step === 1 ? 'Send Code' : step === 2 ? 'Verify Code' : 'Save Password'}
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            {busy
+              ? 'Please wait...'
+              : step === 1
+              ? 'Send Code'
+              : step === 2
+              ? 'Continue'
+              : 'Save Password'}
           </button>
         </div>
       </form>

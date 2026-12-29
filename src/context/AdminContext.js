@@ -1,15 +1,189 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { INITIAL_STATE } from '@/data/seedData';
-import { nowTimestamp, slugify, todayFormatted } from '@/utils/formatters';
+import {
+  adminAuthApi,
+  blogsApi,
+  bookingsApi,
+  dashboardApi,
+  eventsApi,
+  faqsApi,
+  getAdminToken,
+  leadsApi,
+  mediaApi,
+  metaApi,
+  setAdminToken,
+  supportApi,
+  testimonialsApi,
+} from '@/lib/api';
+import { slugify } from '@/utils/formatters';
 
 const AdminContext = createContext(null);
 
+const EMPTY_META = {
+  siteInfo: null,
+  cities: [],
+  categories: [],
+  subcategories: {},
+  subcategoryTips: {},
+  tripStyles: [],
+  faqTabs: [],
+  blogCategories: [],
+  fallbackColors: [],
+  eventStatuses: [],
+  paymentFilterStatuses: ['All'],
+  blogStatuses: [],
+  testimonialStatuses: [],
+  leadStatuses: [],
+  supportTypes: [],
+  supportStatuses: [],
+};
+
+const EMPTY_PROFILE = {
+  adminName: 'Admin',
+  gender: 'Male',
+  role: 'Normal Admin',
+  phone: '',
+  status: 'Active',
+  avatarUrl: '',
+  passwordLastChanged: '—',
+};
+
+function normalizeAdmin(admin) {
+  if (!admin) return { userEmail: '', profile: EMPTY_PROFILE };
+  return {
+    userEmail: admin.email || '',
+    profile: {
+      adminName: admin.adminName || admin.name || 'Admin',
+      gender: admin.gender || 'Male',
+      role: admin.role || 'Normal Admin',
+      phone: admin.phone || '',
+      status: admin.status || 'Active',
+      avatarUrl: admin.avatarUrl || '',
+      passwordLastChanged: admin.passwordLastChanged || '—',
+    },
+  };
+}
+
+function normalizeEvent(ev) {
+  if (!ev) return ev;
+  return {
+    ...ev,
+    id: ev.id || ev._id,
+    coverImage: ev.coverImage || ev.image || '',
+    galleryImages: Array.isArray(ev.galleryImages) ? ev.galleryImages : [],
+    dayList: Array.isArray(ev.dayList) ? ev.dayList : [],
+    inclusions: Array.isArray(ev.inclusions) ? ev.inclusions : [],
+    exclusions: Array.isArray(ev.exclusions) ? ev.exclusions : [],
+    faqs: Array.isArray(ev.faqs) ? ev.faqs : [],
+  };
+}
+
+function normalizeBooking(b) {
+  if (!b) return b;
+  return {
+    ...b,
+    id: b.id || b._id,
+    eventId: b.eventId || b.event?.id || '',
+    customer: b.customer || b.customerName || 'Guest',
+    pax: Number(b.pax || b.qty || 1),
+    baseAmount: Number(b.baseAmount || 0),
+    gstAmount: Number(b.gstAmount || 0),
+    totalAmount: Number(b.totalAmount || 0),
+  };
+}
+
+function normalizeBlog(b) {
+  if (!b) return b;
+  return {
+    ...b,
+    id: b.id || b._id,
+    authorName: b.authorName || 'Admin',
+    coverImage: b.coverImage || '',
+    fallbackColor: b.fallbackColor || '#10172A',
+    status: b.status || 'Draft',
+  };
+}
+
+function normalizeFaq(f) {
+  if (!f) return f;
+  return { ...f, id: f.id || f._id };
+}
+
+function normalizeTestimonial(t) {
+  if (!t) return t;
+  return {
+    ...t,
+    id: t.id || t._id,
+    customerName: t.customerName || t.name || 'Guest',
+    status: t.status || 'Published',
+  };
+}
+
+function normalizeLead(l) {
+  if (!l) return l;
+  return {
+    ...l,
+    id: l.id || l._id,
+    fullName: l.fullName || l.contact?.name || 'Lead',
+    email: l.email || l.contact?.email || '',
+    mobile: l.mobile || l.contact?.phone || '',
+    budget: l.budget || l.budgetPerPerson || '',
+    styles: Array.isArray(l.styles)
+      ? l.styles
+      : Array.isArray(l.tripStyles)
+      ? l.tripStyles
+      : [],
+    createdAt: l.createdAt
+      ? new Date(l.createdAt).toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : '',
+  };
+}
+
+function normalizeTicket(t) {
+  if (!t) return t;
+  return {
+    ...t,
+    id: t.id || t._id,
+    customerName: t.customerName || t.name || 'User',
+    email: t.email || '',
+    mobile: t.mobile || t.phone || '',
+    createdAt: t.createdAt
+      ? new Date(t.createdAt).toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : '',
+  };
+}
+
 export function AdminProvider({ children }) {
-  const [data, setData] = useState(INITIAL_STATE);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  const [resetEmail, setResetEmail] = useState('');
+
+  const [meta, setMeta] = useState(EMPTY_META);
+  const [dashboard, setDashboard] = useState(null);
+  const [events, setEvents] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [blogs, setBlogs] = useState([]);
+  const [faqTabs, setFaqTabs] = useState([]);
+  const [faqs, setFaqs] = useState([]);
+  const [testimonials, setTestimonials] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [supportTickets, setSupportTickets] = useState([]);
+  const [mediaItems, setMediaItems] = useState([]);
+
   const [toasts, setToasts] = useState([]);
-  const [activeModal, setActiveModal] = useState(null); // 'change-password' | 'logout' | 'forgot-password' | 'create-ticket'
+  const [activeModal, setActiveModal] = useState(null);
 
   const showToast = useCallback((title, msg, type = 'success') => {
     const id = 't-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
@@ -22,6 +196,97 @@ export function AdminProvider({ children }) {
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const loadAllData = useCallback(async () => {
+    setIsLoadingData(true);
+    try {
+      const results = await Promise.allSettled([
+        metaApi.get(),
+        dashboardApi.getOverview(),
+        eventsApi.list(),
+        bookingsApi.listAdmin(),
+        blogsApi.list(),
+        faqsApi.list(),
+        testimonialsApi.list(),
+        leadsApi.list(),
+        supportApi.list(),
+        mediaApi.list(),
+      ]);
+
+      const [metaR, dashR, evR, bkR, blR, fqR, tsR, ldR, spR, mdR] = results;
+
+      if (metaR.status === 'fulfilled' && metaR.value?.data) {
+        setMeta({ ...EMPTY_META, ...metaR.value.data });
+        if (Array.isArray(metaR.value.data.faqTabs)) {
+          setFaqTabs((prev) => (prev.length ? prev : metaR.value.data.faqTabs));
+        }
+      }
+      if (dashR.status === 'fulfilled' && dashR.value?.data) {
+        setDashboard(dashR.value.data);
+      }
+      if (evR.status === 'fulfilled' && Array.isArray(evR.value?.data)) {
+        setEvents(evR.value.data.map(normalizeEvent));
+      }
+      if (bkR.status === 'fulfilled' && Array.isArray(bkR.value?.data)) {
+        setBookings(bkR.value.data.map(normalizeBooking));
+      }
+      if (blR.status === 'fulfilled' && Array.isArray(blR.value?.data)) {
+        setBlogs(blR.value.data.map(normalizeBlog));
+      }
+      if (fqR.status === 'fulfilled' && fqR.value) {
+        if (Array.isArray(fqR.value.tabs) && fqR.value.tabs.length) {
+          setFaqTabs(fqR.value.tabs);
+        }
+        if (Array.isArray(fqR.value.data)) {
+          setFaqs(fqR.value.data.map(normalizeFaq));
+        }
+      }
+      if (tsR.status === 'fulfilled' && Array.isArray(tsR.value?.data)) {
+        setTestimonials(tsR.value.data.map(normalizeTestimonial));
+      }
+      if (ldR.status === 'fulfilled' && Array.isArray(ldR.value?.data)) {
+        setLeads(ldR.value.data.map(normalizeLead));
+      }
+      if (spR.status === 'fulfilled' && Array.isArray(spR.value?.data)) {
+        setSupportTickets(spR.value.data.map(normalizeTicket));
+      }
+      if (mdR.status === 'fulfilled' && Array.isArray(mdR.value?.data)) {
+        setMediaItems(mdR.value.data);
+      }
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, []);
+
+  // Restore session on mount
+  useEffect(() => {
+    let active = true;
+    async function hydrate() {
+      const token = getAdminToken();
+      if (!token) {
+        if (active) setAuthReady(true);
+        return;
+      }
+      try {
+        const res = await adminAuthApi.me();
+        if (!active) return;
+        const normalized = normalizeAdmin(res?.admin);
+        setUserEmail(normalized.userEmail);
+        setProfile(normalized.profile);
+        setIsAuthenticated(true);
+        await loadAllData();
+      } catch {
+        setAdminToken(null);
+        if (active) setIsAuthenticated(false);
+      } finally {
+        if (active) setAuthReady(true);
+      }
+    }
+    hydrate();
+    return () => {
+      active = false;
+    };
+  }, [loadAllData]);
 
   // Prevent browser opening dropped files outside dropzone
   useEffect(() => {
@@ -36,269 +301,396 @@ export function AdminProvider({ children }) {
 
   // Auth Actions
   const login = useCallback(
-    (email, password) => {
-      setData((prev) => {
-        if (password !== prev.password) return prev;
-        return { ...prev, isAuthenticated: true, userEmail: email };
-      });
-      if (password !== data.password) {
-        return { ok: false, error: 'Incorrect password. Please try again or use "Forgot password?".' };
+    async (email, password) => {
+      try {
+        const res = await adminAuthApi.login(email, password);
+        if (res?.token) setAdminToken(res.token);
+        const normalized = normalizeAdmin(res?.admin);
+        setUserEmail(normalized.userEmail || email);
+        setProfile(normalized.profile);
+        setIsAuthenticated(true);
+        showToast('Welcome Back', res?.message || `Signed in as ${email}.`, 'success');
+        await loadAllData();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err.message || 'Sign in failed.' };
       }
-      showToast('Welcome Back', `Signed in as ${email}.`, 'success');
-      return { ok: true };
     },
-    [data.password, showToast]
+    [loadAllData, showToast]
   );
 
-  const logout = useCallback(() => {
-    setData((prev) => ({ ...prev, isAuthenticated: false }));
+  const logout = useCallback(async () => {
+    try {
+      await adminAuthApi.logout();
+    } catch {}
+    setAdminToken(null);
+    setIsAuthenticated(false);
+    setUserEmail('');
+    setProfile(EMPTY_PROFILE);
+    setEvents([]);
+    setBookings([]);
+    setBlogs([]);
+    setFaqs([]);
+    setTestimonials([]);
+    setLeads([]);
+    setSupportTickets([]);
+    setDashboard(null);
     setActiveModal(null);
     showToast('Signed Out', 'You have been logged out of YatraCore Admin.', 'info');
   }, [showToast]);
 
   const changePassword = useCallback(
-    (currentPw, newPw, confirmPw) => {
-      if (currentPw !== data.password) {
-        return { ok: false, error: 'Current password is incorrect.' };
+    async (currentPassword, newPassword, confirmPassword) => {
+      try {
+        const res = await adminAuthApi.changePassword(
+          currentPassword,
+          newPassword,
+          confirmPassword
+        );
+        if (res?.passwordLastChanged) {
+          setProfile((prev) => ({
+            ...prev,
+            passwordLastChanged: res.passwordLastChanged,
+          }));
+        }
+        setActiveModal(null);
+        showToast(
+          'Password Changed',
+          res?.message || 'Your admin password has been updated successfully.',
+          'success'
+        );
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err.message || 'Password update failed.' };
       }
-      if (newPw.length < 6) {
-        return { ok: false, error: 'New password must be at least 6 characters long.' };
-      }
-      if (newPw !== confirmPw) {
-        return { ok: false, error: 'New passwords do not match.' };
-      }
-      setData((prev) => ({
-        ...prev,
-        password: newPw,
-        profile: { ...prev.profile, passwordLastChanged: todayFormatted() },
-      }));
-      setActiveModal(null);
-      showToast('Password Changed', 'Your admin password has been updated successfully.', 'success');
-      return { ok: true };
     },
-    [data.password, showToast]
+    [showToast]
   );
 
   const startPasswordReset = useCallback(
-    (email) => {
-      const otp = String(Math.floor(100000 + Math.random() * 900000));
-      setData((prev) => ({ ...prev, resetEmail: email, resetOtp: otp }));
-      showToast('Reset Code Sent', `Demo OTP ${otp} sent to ${email}.`, 'info');
-      return otp;
+    async (email) => {
+      try {
+        const res = await adminAuthApi.forgotPassword(email);
+        setResetEmail(email);
+        showToast(
+          'Reset Code Sent',
+          res?.devOtpPreview
+            ? `Dev OTP: ${res.devOtpPreview}`
+            : res?.message || `Reset code requested for ${email}.`,
+          'info'
+        );
+        return { ok: true, devOtpPreview: res?.devOtpPreview };
+      } catch (err) {
+        showToast('Reset Failed', err.message, 'error');
+        return { ok: false, error: err.message };
+      }
     },
     [showToast]
   );
 
   const completePasswordReset = useCallback(
-    (newPw) => {
-      setData((prev) => ({
-        ...prev,
-        password: newPw,
-        resetOtp: null,
-        profile: { ...prev.profile, passwordLastChanged: todayFormatted() },
-      }));
-      setActiveModal(null);
-      showToast('Password Updated', 'Please sign in with your new password.', 'success');
+    async (email, otp, newPassword) => {
+      try {
+        const res = await adminAuthApi.resetPassword(email, otp, newPassword);
+        setActiveModal(null);
+        showToast(
+          'Password Updated',
+          res?.message || 'Please sign in with your new password.',
+          'success'
+        );
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err.message || 'Failed to reset password.' };
+      }
     },
     [showToast]
   );
 
   // Profile Actions
   const updateProfile = useCallback(
-    (updates) => {
-      setData((prev) => ({
-        ...prev,
-        userEmail: updates.email ?? prev.userEmail,
-        profile: {
-          ...prev.profile,
-          adminName: updates.adminName ?? prev.profile.adminName,
-          gender: updates.gender ?? prev.profile.gender,
-          phone: updates.phone ?? prev.profile.phone,
-          avatarUrl: updates.avatarUrl !== undefined ? updates.avatarUrl : prev.profile.avatarUrl,
-        },
-      }));
+    async (updates, avatarFile = null) => {
+      try {
+        let res;
+        if (avatarFile) {
+          const fd = new FormData();
+          if (updates.adminName) fd.append('adminName', updates.adminName);
+          if (updates.gender) fd.append('gender', updates.gender);
+          if (updates.phone) fd.append('phone', updates.phone);
+          fd.append('avatar', avatarFile);
+          res = await adminAuthApi.updateProfile(fd, true);
+        } else {
+          res = await adminAuthApi.updateProfile(updates, false);
+        }
+        const normalized = normalizeAdmin(res?.admin);
+        setUserEmail(normalized.userEmail || userEmail);
+        setProfile(normalized.profile);
+        showToast('Profile Saved', res?.message || 'Your details have been updated.', 'success');
+        return { ok: true };
+      } catch (err) {
+        showToast('Update Failed', err.message, 'error');
+        return { ok: false, error: err.message };
+      }
     },
-    []
+    [showToast, userEmail]
+  );
+
+  // Media Uploads (Cloudinary)
+  const uploadImage = useCallback(
+    async (file, opts = {}) => {
+      try {
+        const res = await mediaApi.uploadImage(file, opts);
+        if (res?.data) {
+          setMediaItems((prev) => [res.data, ...prev]);
+        }
+        return res?.data || null;
+      } catch (err) {
+        showToast('Upload Failed', err.message, 'error');
+        throw err;
+      }
+    },
+    [showToast]
+  );
+
+  const uploadImages = useCallback(
+    async (files, folder = 'events') => {
+      try {
+        const res = await mediaApi.uploadImages(files, folder);
+        if (Array.isArray(res?.data)) {
+          setMediaItems((prev) => [...res.data, ...prev]);
+        }
+        return res?.data || [];
+      } catch (err) {
+        showToast('Upload Failed', err.message, 'error');
+        throw err;
+      }
+    },
+    [showToast]
   );
 
   // Event Actions
   const createEvent = useCallback(
-    (eventData) => {
-      const id = 'evt-' + Date.now();
-      setData((prev) => ({
-        ...prev,
-        events: [{ id, ...eventData, status: 'Draft' }, ...prev.events],
-      }));
-      showToast(
-        'Event Created as Draft',
-        `"${eventData.title}" saved as Draft. Switch it to Live from the Events List or Event Detail view.`,
-        'success'
-      );
-      return id;
+    async (eventData) => {
+      try {
+        const res = await eventsApi.create(eventData);
+        const created = normalizeEvent(res?.data);
+        if (created) setEvents((prev) => [created, ...prev]);
+        showToast(
+          'Event Created as Draft',
+          `"${eventData.title}" saved to database.`,
+          'success'
+        );
+        return created?.id || null;
+      } catch (err) {
+        showToast('Create Failed', err.message, 'error');
+        return null;
+      }
     },
     [showToast]
   );
 
   const updateEvent = useCallback(
-    (eventId, eventData) => {
-      setData((prev) => ({
-        ...prev,
-        events: prev.events.map((e) => (e.id === eventId ? { ...e, ...eventData } : e)),
-      }));
-      showToast('Event Updated', `"${eventData.title}" changes saved.`, 'success');
+    async (eventId, eventData) => {
+      try {
+        const res = await eventsApi.update(eventId, eventData);
+        const updated = normalizeEvent(res?.data);
+        if (updated) {
+          setEvents((prev) => prev.map((e) => (e.id === eventId ? updated : e)));
+        }
+        showToast('Event Updated', `"${eventData.title}" changes saved.`, 'success');
+        return true;
+      } catch (err) {
+        showToast('Update Failed', err.message, 'error');
+        return false;
+      }
     },
     [showToast]
   );
 
   const changeEventStatus = useCallback(
-    (eventId, newStatus) => {
-      const target = data.events.find((e) => e.id === eventId);
+    async (eventId, newStatus) => {
+      const target = events.find((e) => e.id === eventId);
       if (!target || target.status === newStatus) return;
-      setData((prev) => ({
-        ...prev,
-        events: prev.events.map((e) => (e.id === eventId ? { ...e, status: newStatus } : e)),
-      }));
-      showToast(
-        'Status Updated',
-        `"${target.title}" is now marked as ${newStatus}.`,
-        newStatus === 'Live' ? 'success' : 'info'
-      );
+      try {
+        const res = await eventsApi.changeStatus(eventId, newStatus);
+        const updated = normalizeEvent(res?.data);
+        setEvents((prev) =>
+          prev.map((e) => (e.id === eventId ? updated || { ...e, status: newStatus } : e))
+        );
+        showToast(
+          'Status Updated',
+          `"${target.title}" is now marked as ${newStatus}.`,
+          newStatus === 'Live' ? 'success' : 'info'
+        );
+      } catch (err) {
+        showToast('Status Update Failed', err.message, 'error');
+      }
     },
-    [data.events, showToast]
+    [events, showToast]
   );
 
   const deleteEvent = useCallback(
-    (eventId) => {
-      const target = data.events.find((e) => e.id === eventId);
-      setData((prev) => ({
-        ...prev,
-        events: prev.events.filter((e) => e.id !== eventId),
-      }));
-      showToast('Event Deleted', `"${target ? target.title : 'Event'}" was removed.`, 'error');
+    async (eventId) => {
+      const target = events.find((e) => e.id === eventId);
+      try {
+        await eventsApi.remove(eventId);
+        setEvents((prev) => prev.filter((e) => e.id !== eventId));
+        showToast('Event Deleted', `"${target ? target.title : 'Event'}" was removed.`, 'error');
+        return true;
+      } catch (err) {
+        showToast('Delete Failed', err.message, 'error');
+        return false;
+      }
     },
-    [data.events, showToast]
+    [events, showToast]
   );
 
   // Booking & Messaging Actions
   const markBookingsMessaged = useCallback(
-    (bookingIds, channel) => {
-      const stamp = nowTimestamp();
-      const key = channel === 'whatsapp' ? 'lastWhatsappSent' : 'lastEmailSent';
-      setData((prev) => ({
-        ...prev,
-        bookings: prev.bookings.map((b) =>
-          bookingIds.includes(b.id) ? { ...b, [key]: stamp } : b
-        ),
-      }));
-      showToast(
-        channel === 'whatsapp' ? 'WhatsApp Sent!' : 'Email Sent!',
-        `Delivered to ${bookingIds.length} recipient(s) at ${stamp}.`,
-        'success'
-      );
+    async (bookingIds, channel, { subject = '', message = '' } = {}) => {
+      try {
+        const res = await bookingsApi.bulkMessage({ bookingIds, channel, subject, message });
+        const bkRes = await bookingsApi.listAdmin();
+        if (Array.isArray(bkRes?.data)) setBookings(bkRes.data.map(normalizeBooking));
+        showToast(
+          channel === 'whatsapp' ? 'WhatsApp Sent!' : 'Email Sent!',
+          res?.message || `Delivered to ${bookingIds.length} recipient(s).`,
+          'success'
+        );
+      } catch (err) {
+        showToast('Message Failed', err.message, 'error');
+      }
     },
     [showToast]
   );
 
   const processRefund = useCallback(
-    (bookingId) => {
-      const b = data.bookings.find((x) => x.id === bookingId);
+    async (bookingId) => {
+      const b = bookings.find((x) => x.id === bookingId);
       if (!b) return;
-      setData((prev) => ({
-        ...prev,
-        bookings: prev.bookings.map((x) =>
-          x.id === bookingId
-            ? {
-                ...x,
-                status: 'Refunded',
-                eventCancelled: true,
-                cancelRequest: x.cancelRequest
-                  ? { ...x.cancelRequest, status: 'Approved & Refunded' }
-                  : undefined,
-              }
-            : x
-        ),
-      }));
-      showToast(
-        'Refund Issued & Cancelled',
-        `₹${b.totalAmount.toLocaleString('en-IN')} refunded to ${b.customer} (${b.id}). Their booking has been marked as Cancelled.`,
-        'warning'
-      );
+      try {
+        const res = await bookingsApi.refund(bookingId, {
+          amount: b.totalAmount,
+          note: 'Approved full refund',
+        });
+        const updated = normalizeBooking(res?.data);
+        setBookings((prev) =>
+          prev.map((x) =>
+            x.id === bookingId
+              ? updated || { ...x, status: 'Refunded', eventCancelled: true }
+              : x
+          )
+        );
+        // Refresh events so seatsLeft stays in sync
+        const evRes = await eventsApi.list();
+        if (Array.isArray(evRes?.data)) setEvents(evRes.data.map(normalizeEvent));
+        showToast('Refund Issued & Cancelled', res?.message || 'Refund processed.', 'warning');
+      } catch (err) {
+        showToast('Refund Failed', err.message, 'error');
+      }
     },
-    [data.bookings, showToast]
+    [bookings, showToast]
   );
 
   const cancelPendingBooking = useCallback(
-    (bookingId) => {
-      const b = data.bookings.find((x) => x.id === bookingId);
-      setData((prev) => ({
-        ...prev,
-        bookings: prev.bookings.filter((x) => x.id !== bookingId),
-      }));
-      showToast('Booking Cancelled', `Unpaid booking ${b ? b.id : ''} was removed.`, 'info');
+    async (bookingId) => {
+      try {
+        await bookingsApi.remove(bookingId);
+        setBookings((prev) => prev.filter((x) => x.id !== bookingId));
+        showToast('Booking Cancelled', `Unpaid booking ${bookingId} was removed.`, 'info');
+      } catch (err) {
+        showToast('Cancel Failed', err.message, 'error');
+      }
     },
-    [data.bookings, showToast]
+    [showToast]
   );
+
+  const exportBookingsCsv = useCallback(async () => {
+    try {
+      await bookingsApi.exportCsv();
+      showToast('CSV Exported', 'yatracore_payment_records.csv downloaded.', 'success');
+    } catch (err) {
+      showToast('Export Failed', err.message, 'error');
+    }
+  }, [showToast]);
 
   // Blog Actions
   const createBlog = useCallback(
-    (blogData) => {
-      const id = 'blog-' + Date.now();
-      const post = {
-        id,
-        ...blogData,
-        slug: blogData.slug ? slugify(blogData.slug) : slugify(blogData.title),
-      };
-      setData((prev) => ({ ...prev, blogs: [post, ...prev.blogs] }));
-      showToast('Blog Saved', `Article saved as ${blogData.status}.`, 'success');
-      return id;
+    async (blogData) => {
+      try {
+        const payload = {
+          ...blogData,
+          slug: blogData.slug ? slugify(blogData.slug) : slugify(blogData.title),
+        };
+        const res = await blogsApi.create(payload);
+        const created = normalizeBlog(res?.data);
+        if (created) setBlogs((prev) => [created, ...prev]);
+        showToast('Blog Saved', `Article saved as ${blogData.status}.`, 'success');
+        return created?.id || null;
+      } catch (err) {
+        showToast('Save Failed', err.message, 'error');
+        return null;
+      }
     },
     [showToast]
   );
 
   const updateBlog = useCallback(
-    (blogId, blogData) => {
-      setData((prev) => ({
-        ...prev,
-        blogs: prev.blogs.map((b) => (b.id === blogId ? { ...b, ...blogData } : b)),
-      }));
-      showToast('Blog Saved', `Article saved as ${blogData.status}.`, 'success');
+    async (blogId, blogData) => {
+      try {
+        const res = await blogsApi.update(blogId, blogData);
+        const updated = normalizeBlog(res?.data);
+        if (updated) {
+          setBlogs((prev) => prev.map((b) => (b.id === blogId ? updated : b)));
+        }
+        showToast('Blog Saved', `Article saved as ${blogData.status}.`, 'success');
+        return true;
+      } catch (err) {
+        showToast('Update Failed', err.message, 'error');
+        return false;
+      }
     },
     [showToast]
   );
 
   const deleteBlog = useCallback(
-    (blogId) => {
-      setData((prev) => ({
-        ...prev,
-        blogs: prev.blogs.filter((b) => b.id !== blogId),
-      }));
-      showToast('Post Deleted', 'The blog article was removed.', 'error');
+    async (blogId) => {
+      try {
+        await blogsApi.remove(blogId);
+        setBlogs((prev) => prev.filter((b) => b.id !== blogId));
+        showToast('Post Deleted', 'The blog article was removed.', 'error');
+        return true;
+      } catch (err) {
+        showToast('Delete Failed', err.message, 'error');
+        return false;
+      }
     },
     [showToast]
   );
 
   // FAQ Actions
   const addFaqTab = useCallback(
-    (name) => {
+    async (name) => {
       const clean = name.trim();
       if (!clean) return;
-      setData((prev) => ({
-        ...prev,
-        faqTabs: prev.faqTabs.includes(clean) ? prev.faqTabs : [...prev.faqTabs, clean],
-      }));
-      showToast(
-        'Tab Added (Unpublished)',
-        `"${clean}" won't publish until you add at least 1 FAQ.`,
-        'info'
-      );
+      try {
+        await faqsApi.addTab(clean);
+        setFaqTabs((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+        showToast(
+          'Tab Added (Unpublished)',
+          `"${clean}" won't publish until you add at least 1 FAQ.`,
+          'info'
+        );
+      } catch (err) {
+        showToast('Failed to Add Tab', err.message, 'error');
+      }
     },
     [showToast]
   );
 
   const deleteFaqTab = useCallback(
-    (tabName) => {
-      const hasFaqs = data.faqs.some((f) => f.tab === tabName);
-      if (data.faqTabs.length <= 1 || hasFaqs) {
+    async (tabName) => {
+      const hasFaqs = faqs.some((f) => f.tab === tabName);
+      if (faqTabs.length <= 1 || hasFaqs) {
         showToast(
           'Cannot Delete',
           hasFaqs
@@ -308,140 +700,196 @@ export function AdminProvider({ children }) {
         );
         return false;
       }
-      setData((prev) => ({
-        ...prev,
-        faqTabs: prev.faqTabs.filter((t) => t !== tabName),
-      }));
-      showToast('Tab Removed', `"${tabName}" tab was deleted.`, 'info');
-      return true;
+      try {
+        await faqsApi.deleteTab(tabName);
+        setFaqTabs((prev) => prev.filter((t) => t !== tabName));
+        showToast('Tab Removed', `"${tabName}" tab was deleted.`, 'info');
+        return true;
+      } catch (err) {
+        showToast('Delete Failed', err.message, 'error');
+        return false;
+      }
     },
-    [data.faqs, data.faqTabs.length, showToast]
+    [faqs, faqTabs.length, showToast]
   );
 
   const saveFaq = useCallback(
-    (faqId, { tab, q, a }) => {
-      const wasEmpty = !data.faqs.some((f) => f.tab === tab);
-      if (faqId) {
-        setData((prev) => ({
-          ...prev,
-          faqs: prev.faqs.map((f) => (f.id === faqId ? { ...f, tab, q, a } : f)),
-        }));
-      } else {
-        setData((prev) => ({
-          ...prev,
-          faqs: [{ id: 'faq-' + Date.now(), tab, q, a }, ...prev.faqs],
-        }));
+    async (faqId, { tab, q, a }) => {
+      const wasEmpty = !faqs.some((f) => f.tab === tab);
+      try {
+        if (faqId) {
+          const res = await faqsApi.update(faqId, { tab, q, a });
+          const updated = normalizeFaq(res?.data);
+          setFaqs((prev) => prev.map((f) => (f.id === faqId ? updated || { ...f, tab, q, a } : f)));
+        } else {
+          const res = await faqsApi.create({ tab, q, a });
+          const created = normalizeFaq(res?.data);
+          if (created) setFaqs((prev) => [created, ...prev]);
+        }
+        showToast(
+          'FAQ Saved',
+          wasEmpty ? `"${tab}" is now published with your first FAQ.` : `Saved under "${tab}".`,
+          'success'
+        );
+      } catch (err) {
+        showToast('Save Failed', err.message, 'error');
       }
-      showToast(
-        'FAQ Saved',
-        wasEmpty ? `"${tab}" is now published with your first FAQ.` : `Saved under "${tab}".`,
-        'success'
-      );
     },
-    [data.faqs, showToast]
+    [faqs, showToast]
   );
 
   const deleteFaq = useCallback(
-    (faqId) => {
-      setData((prev) => ({
-        ...prev,
-        faqs: prev.faqs.filter((f) => f.id !== faqId),
-      }));
-      showToast('FAQ Deleted', 'Question & answer removed.', 'info');
+    async (faqId) => {
+      try {
+        await faqsApi.remove(faqId);
+        setFaqs((prev) => prev.filter((f) => f.id !== faqId));
+        showToast('FAQ Deleted', 'Question & answer removed.', 'info');
+      } catch (err) {
+        showToast('Delete Failed', err.message, 'error');
+      }
     },
     [showToast]
   );
 
   // Testimonial Actions
   const saveTestimonial = useCallback(
-    (id, record) => {
-      if (id) {
-        setData((prev) => ({
-          ...prev,
-          testimonials: prev.testimonials.map((t) => (t.id === id ? { ...t, ...record } : t)),
-        }));
-      } else {
-        setData((prev) => ({
-          ...prev,
-          testimonials: [{ id: 'tst-' + Date.now(), ...record }, ...prev.testimonials],
-        }));
+    async (id, record) => {
+      try {
+        if (id) {
+          const res = await testimonialsApi.update(id, record);
+          const updated = normalizeTestimonial(res?.data);
+          setTestimonials((prev) =>
+            prev.map((t) => (t.id === id ? updated || { ...t, ...record } : t))
+          );
+        } else {
+          const res = await testimonialsApi.create(record);
+          const created = normalizeTestimonial(res?.data);
+          if (created) setTestimonials((prev) => [created, ...prev]);
+        }
+        showToast(
+          'Testimonial Saved',
+          `Linked to ${record.eventTitle} (${record.location}).`,
+          'success'
+        );
+      } catch (err) {
+        showToast('Save Failed', err.message, 'error');
       }
-      showToast('Testimonial Saved', `Linked to ${record.eventTitle} (${record.location}).`, 'success');
     },
     [showToast]
   );
 
   const deleteTestimonial = useCallback(
-    (id) => {
-      setData((prev) => ({
-        ...prev,
-        testimonials: prev.testimonials.filter((t) => t.id !== id),
-      }));
-      showToast('Testimonial Deleted', 'Customer review removed.', 'info');
+    async (id) => {
+      try {
+        await testimonialsApi.remove(id);
+        setTestimonials((prev) => prev.filter((t) => t.id !== id));
+        showToast('Testimonial Deleted', 'Customer review removed.', 'info');
+      } catch (err) {
+        showToast('Delete Failed', err.message, 'error');
+      }
+    },
+    [showToast]
+  );
+
+  // Lead Actions
+  const messageLead = useCallback(
+    async (leadId, { channel, subject = '', message = '' }) => {
+      try {
+        const res = await leadsApi.sendMessage(leadId, { channel, subject, message });
+        showToast(
+          channel === 'whatsapp' ? 'WhatsApp Sent!' : 'Email Sent!',
+          res?.message || 'Lead message logged.',
+          'success'
+        );
+      } catch (err) {
+        showToast('Message Failed', err.message, 'error');
+      }
     },
     [showToast]
   );
 
   // Support Ticket Actions
   const changeSupportStatus = useCallback(
-    (ticketId, newStatus) => {
-      setData((prev) => ({
-        ...prev,
-        supportTickets: prev.supportTickets.map((t) =>
-          t.id === ticketId ? { ...t, status: newStatus } : t
-        ),
-      }));
-      showToast(
-        'Status Updated',
-        `${ticketId} marked as ${newStatus}.`,
-        newStatus === 'Resolved' ? 'success' : 'info'
-      );
+    async (ticketId, newStatus) => {
+      try {
+        const res = await supportApi.updateStatus(ticketId, newStatus);
+        const updated = normalizeTicket(res?.data);
+        setSupportTickets((prev) =>
+          prev.map((t) =>
+            t.id === ticketId ? updated || { ...t, status: newStatus } : t
+          )
+        );
+        showToast(
+          'Status Updated',
+          `${ticketId} marked as ${newStatus}.`,
+          newStatus === 'Resolved' ? 'success' : 'info'
+        );
+      } catch (err) {
+        showToast('Update Failed', err.message, 'error');
+      }
     },
     [showToast]
   );
 
   const createSupportTicket = useCallback(
-    ({ type, subject, details }) => {
-      const nextNum = 101 + data.supportTickets.length;
-      const ticket = {
-        id: 'SUP-' + nextNum,
-        type,
-        customerName: data.profile.adminName || 'Admin User',
-        email: data.userEmail || 'admin@himalayantrails.in',
-        mobile: data.profile.phone || '+91 98160 44210',
-        subject,
-        details,
-        status: 'Open',
-        createdAt: todayFormatted(),
-      };
-      setData((prev) => ({
-        ...prev,
-        supportTickets: [ticket, ...prev.supportTickets],
-      }));
-      showToast(
-        type === 'Complaint' ? 'Complaint Submitted' : 'Suggestion Sent',
-        `Ticket ${ticket.id} has been added to Help & Support.`,
-        'success'
-      );
+    async ({ type, subject, details }) => {
+      try {
+        const res = await supportApi.create({
+          type,
+          subject,
+          details,
+          customerName: profile.adminName || 'Admin User',
+          email: userEmail,
+          mobile: profile.phone || '',
+        });
+        const created = normalizeTicket(res?.data);
+        if (created) setSupportTickets((prev) => [created, ...prev]);
+        showToast(
+          type === 'Complaint' ? 'Complaint Submitted' : 'Suggestion Sent',
+          `Ticket ${created?.id || ''} has been added to Help & Support.`,
+          'success'
+        );
+      } catch (err) {
+        showToast('Submit Failed', err.message, 'error');
+      }
     },
-    [data.profile.adminName, data.profile.phone, data.supportTickets.length, data.userEmail, showToast]
+    [profile.adminName, profile.phone, showToast, userEmail]
   );
 
   return (
     <AdminContext.Provider
       value={{
-        ...data,
+        authReady,
+        isAuthenticated,
+        isLoadingData,
+        userEmail,
+        profile,
+        resetEmail,
+        meta,
+        dashboard,
+        events,
+        bookings,
+        blogs,
+        faqTabs,
+        faqs,
+        testimonials,
+        leads,
+        supportTickets,
+        mediaItems,
         toasts,
         activeModal,
         setActiveModal,
         showToast,
         dismissToast,
+        refreshData: loadAllData,
         login,
         logout,
         changePassword,
         startPasswordReset,
         completePasswordReset,
         updateProfile,
+        uploadImage,
+        uploadImages,
         createEvent,
         updateEvent,
         changeEventStatus,
@@ -449,6 +897,7 @@ export function AdminProvider({ children }) {
         markBookingsMessaged,
         processRefund,
         cancelPendingBooking,
+        exportBookingsCsv,
         createBlog,
         updateBlog,
         deleteBlog,
@@ -458,6 +907,7 @@ export function AdminProvider({ children }) {
         deleteFaq,
         saveTestimonial,
         deleteTestimonial,
+        messageLead,
         changeSupportStatus,
         createSupportTicket,
       }}

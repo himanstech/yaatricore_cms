@@ -11,6 +11,7 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const handleClose = () => {
@@ -18,22 +19,23 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
     setNext('');
     setConfirm('');
     setError('');
+    setBusy(false);
     onClose();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = changePassword(cur, next, confirm);
-    if (!res.ok) {
-      setError(res.error);
-    } else {
-      handleClose();
-    }
+    setError('');
+    setBusy(true);
+    const res = await changePassword(cur, next, confirm);
+    setBusy(false);
+    if (!res.ok) setError(res.error);
+    else handleClose();
   };
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} eyebrow="Account Security" title="Change Password" size="sm">
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="change-pw-form">
         <div className="modal-body">
           {error && <div className="callout callout--danger">{error}</div>}
           <div className="field">
@@ -85,8 +87,8 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
           <button type="button" className="btn btn--secondary" onClick={handleClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn--primary">
-            Update Password
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            {busy ? 'Updating...' : 'Update Password'}
           </button>
         </div>
       </form>

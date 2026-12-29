@@ -5,10 +5,14 @@ import './TestimonialModal.css';
 import { useEffect, useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import AvatarBadge from '@/components/ui/AvatarBadge';
-import { CATEGORY_MAP } from '@/data/constants';
+import { useAdmin } from '@/context/AdminContext';
 
 export default function TestimonialModal({ isOpen, onClose, existing, events, onSave }) {
-  const categories = Object.keys(CATEGORY_MAP);
+  const { meta, uploadImage } = useAdmin();
+  const categories =
+    Array.isArray(meta?.categories) && meta.categories.length
+      ? meta.categories
+      : Object.keys(meta?.subcategories || {});
   const [draft, setDraft] = useState({
     quote: '',
     customerName: '',
@@ -69,13 +73,23 @@ export default function TestimonialModal({ isOpen, onClose, existing, events, on
     }));
   };
 
-  const handleAvatarUpload = (e) => {
+  const handleAvatarUpload = async (e) => {
     const file = (e.target.files || [])[0];
     e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setDraft((prev) => ({ ...prev, avatarUrl: ev.target.result }));
-    reader.readAsDataURL(file);
+    try {
+      const media = await uploadImage(file, {
+        folder: 'testimonials',
+        label: draft.customerName || 'Customer Avatar',
+      });
+      if (media?.url) {
+        setDraft((prev) => ({
+          ...prev,
+          avatarUrl: media.url,
+          avatarPublicId: media.publicId || '',
+        }));
+      }
+    } catch {}
   };
 
   const handleSubmit = (e) => {

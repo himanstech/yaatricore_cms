@@ -10,13 +10,13 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import ViewToggle from '@/components/ui/ViewToggle';
 import Pagination from '@/components/ui/Pagination';
 import { useAdmin } from '@/context/AdminContext';
-import { EVENT_STATUSES } from '@/data/constants';
 import { fmtDateRange, fmtTimeAMPM, isSingleDayCategory } from '@/utils/formatters';
 
 const PER_PAGE = 6;
 
 export default function EventsListView() {
-  const { events, bookings } = useAdmin();
+  const { events, bookings, meta } = useAdmin();
+  const eventStatuses = meta?.eventStatuses || [];
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [view, setView] = useState('list');
@@ -92,7 +92,7 @@ export default function EventsListView() {
             }}
           >
             <option value="All">All Statuses</option>
-            {EVENT_STATUSES.map((st) => (
+            {eventStatuses.map((st) => (
               <option key={st} value={st}>
                 {st}
               </option>
