@@ -1,3 +1,119 @@
+.events-toolbar {
+  flex-wrap: wrap;
+}
+
+.events-toolbar__cat {
+  min-width: 165px;
+}
+
+@media (min-width: 640px) {
+  .events-toolbar__cat {
+    width: 195px;
+  }
+}
+
+.featured-filter-btn {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-card);
+  color: var(--color-slate-300);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.featured-filter-btn:hover {
+  border-color: var(--color-amber-border);
+  color: var(--color-amber-soft);
+}
+
+.featured-filter-btn--active,
+.featured-filter-btn--active:hover {
+  background-color: var(--color-amber-tint);
+  border-color: var(--color-amber-border);
+  color: var(--color-amber-soft);
+}
+
+.featured-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-amber-tint);
+  border: 1px solid var(--color-amber-border);
+  color: var(--color-amber-soft);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.featured-counter-pill--full {
+  background-color: var(--color-pink-tint);
+  border-color: var(--color-pink-border);
+  color: var(--color-pink-soft);
+}
+
+.featured-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-amber-tint);
+  border: 1px solid var(--color-amber-border);
+  color: var(--color-amber-soft);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.events-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.featured-star-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-dark);
+  color: var(--color-slate-400);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.featured-star-btn:hover {
+  border-color: var(--color-amber-border);
+  color: var(--color-amber-soft);
+}
+
+.featured-star-btn--active,
+.featured-star-btn--active:hover {
+  background-color: var(--color-amber-tint);
+  border-color: var(--color-amber-border);
+  color: var(--color-amber-soft);
+}
+
+.featured-star-btn--disabled {
+  opacity: 0.45;
+}
+
 .calendar-card {
   padding: 16px;
   border-radius: var(--radius-xl);

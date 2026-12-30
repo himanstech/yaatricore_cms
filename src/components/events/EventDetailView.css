@@ -13,11 +13,19 @@
 }
 
 .status-pill-select select {
-  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0 center;
+  background-size: 14px 14px;
   border: none;
   color: var(--color-white);
   font-size: 12px;
   font-weight: 800;
+  padding: 0 20px 0 4px;
   cursor: pointer;
   outline: none;
 }
@@ -143,10 +151,95 @@
   color: var(--color-slate-300);
   margin-top: 4px;
   line-height: 1.5;
+  white-space: pre-line;
+}
+
+.itinerary-item__activities {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid rgba(38, 51, 82, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itinerary-activity-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.itinerary-activity-item__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-pink);
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.itinerary-activity-item__content {
+  min-width: 0;
+  flex: 1;
+}
+
+.itinerary-activity-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.itinerary-activity-item__time {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-pink-soft);
+  background-color: var(--color-pink-tint);
+  border: 1px solid var(--color-pink-border);
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.itinerary-activity-item__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-white);
+}
+
+.itinerary-item__bullets {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--color-slate-300);
+  font-size: 12px;
+  line-height: 1.5;
+  list-style: disc;
+}
+
+.itinerary-item__bullets li::marker {
+  color: var(--color-pink);
+}
+
+.itinerary-activity-item__desc {
+  font-size: 11px;
+  color: var(--color-slate-400);
+  margin-top: 2px;
+  line-height: 1.45;
 }
 
 .card--amber {
   border-color: var(--color-amber-border);
+}
+
+.featured-detail-btn--active,
+.featured-detail-btn--active:hover {
+  background-color: var(--color-amber-tint);
+  border-color: var(--color-amber-border);
+  color: var(--color-amber-soft);
 }
 
 .card__header--amber {

@@ -2,7 +2,7 @@
 
 import './BlogEditorView.css';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminShell from '@/components/layout/AdminShell';
 import AvatarBadge from '@/components/ui/AvatarBadge';
@@ -13,10 +13,35 @@ import { defaultBlogDraft, evaluateBlogSeo, slugify } from '@/utils/formatters';
 
 export default function BlogEditorView({ editBlogId = null }) {
   const router = useRouter();
-  const { blogs, meta, profile, createBlog, updateBlog, uploadImage, showToast } = useAdmin();
+  const { authReady, isAuthenticated, blogs, meta, profile, createBlog, updateBlog, uploadImage, showToast } = useAdmin();
   const blogCategories = meta?.blogCategories || [];
   const fallbackColors = meta?.fallbackColors || [];
   const textareaRef = useRef(null);
+  const leftColRef = useRef(null);
+
+  useEffect(() => {
+    const el = leftColRef.current;
+    if (!el) return undefined;
+
+    const updateStickyTop = () => {
+      const h = el.offsetHeight;
+      const vh = window.innerHeight;
+      const topOffset = 88;
+      const bottomGap = 24;
+      const stickyTop =
+        h + topOffset + bottomGap <= vh ? topOffset : vh - h - bottomGap;
+      el.style.setProperty('--blog-left-sticky-top', `${Math.round(stickyTop)}px`);
+    };
+
+    updateStickyTop();
+    const ro = new ResizeObserver(updateStickyTop);
+    ro.observe(el);
+    window.addEventListener('resize', updateStickyTop);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateStickyTop);
+    };
+  }, [authReady, isAuthenticated]);
 
   const existing = editBlogId ? blogs.find((b) => b.id === editBlogId) : null;
   const [draft, setDraft] = useState(() =>
@@ -115,7 +140,7 @@ export default function BlogEditorView({ editBlogId = null }) {
     >
       <div className="blog-editor-grid">
         {/* Left Composer Column */}
-        <section className="card card--padded" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <section ref={leftColRef} className="card card--padded blog-editor-left">
           <div className="field">
             <label className="field__label">Title *</label>
             <input
@@ -386,36 +411,31 @@ export default function BlogEditorView({ editBlogId = null }) {
                 avatarUrl={draft.avatarUrl}
                 avatarType={draft.avatarType}
                 size="lg"
+                onUpload={handleAvatarUpload}
               />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div className="row-actions" style={{ gap: 6 }}>
-                  <button
-                    type="button"
-                    className={`btn btn--sm ${
-                      draft.avatarType === 'female' && !draft.avatarUrl
-                        ? 'btn--primary'
-                        : 'btn--secondary'
-                    }`}
-                    onClick={() => update({ avatarType: 'female', avatarUrl: '' })}
-                  >
-                    Female
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn--sm ${
-                      draft.avatarType === 'male' && !draft.avatarUrl
-                        ? 'btn--primary'
-                        : 'btn--secondary'
-                    }`}
-                    onClick={() => update({ avatarType: 'male', avatarUrl: '' })}
-                  >
-                    Male
-                  </button>
-                </div>
-                <label className="btn btn--secondary btn--sm" style={{ cursor: 'pointer' }}>
-                  Upload avatar
-                  <input type="file" accept="image/*" className="sr-only" onChange={handleAvatarUpload} />
-                </label>
+              <div className="row-actions" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${
+                    draft.avatarType === 'female' && !draft.avatarUrl
+                      ? 'btn--primary'
+                      : 'btn--secondary'
+                  }`}
+                  onClick={() => update({ avatarType: 'female', avatarUrl: '' })}
+                >
+                  Female
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${
+                    draft.avatarType === 'male' && !draft.avatarUrl
+                      ? 'btn--primary'
+                      : 'btn--secondary'
+                  }`}
+                  onClick={() => update({ avatarType: 'male', avatarUrl: '' })}
+                >
+                  Male
+                </button>
               </div>
             </div>
             <div className="field">

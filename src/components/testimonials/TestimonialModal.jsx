@@ -139,36 +139,31 @@ export default function TestimonialModal({ isOpen, onClose, existing, events, on
                 avatarUrl={draft.avatarUrl}
                 avatarType={draft.avatarType}
                 size="lg"
+                onUpload={handleAvatarUpload}
               />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div className="row-actions" style={{ gap: 6 }}>
-                  <button
-                    type="button"
-                    className={`btn btn--sm ${
-                      draft.avatarType === 'female' && !draft.avatarUrl
-                        ? 'btn--primary'
-                        : 'btn--secondary'
-                    }`}
-                    onClick={() => setDraft((prev) => ({ ...prev, avatarType: 'female', avatarUrl: '' }))}
-                  >
-                    Female icon
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn--sm ${
-                      draft.avatarType === 'male' && !draft.avatarUrl
-                        ? 'btn--primary'
-                        : 'btn--secondary'
-                    }`}
-                    onClick={() => setDraft((prev) => ({ ...prev, avatarType: 'male', avatarUrl: '' }))}
-                  >
-                    Male icon
-                  </button>
-                </div>
-                <label className="btn btn--secondary btn--sm" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>
-                  Upload avatar
-                  <input type="file" accept="image/*" className="sr-only" onChange={handleAvatarUpload} />
-                </label>
+              <div className="row-actions" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${
+                    draft.avatarType === 'female' && !draft.avatarUrl
+                      ? 'btn--primary'
+                      : 'btn--secondary'
+                  }`}
+                  onClick={() => setDraft((prev) => ({ ...prev, avatarType: 'female', avatarUrl: '' }))}
+                >
+                  Female icon
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn--sm ${
+                    draft.avatarType === 'male' && !draft.avatarUrl
+                      ? 'btn--primary'
+                      : 'btn--secondary'
+                  }`}
+                  onClick={() => setDraft((prev) => ({ ...prev, avatarType: 'male', avatarUrl: '' }))}
+                >
+                  Male icon
+                </button>
               </div>
             </div>
             <div className="field">

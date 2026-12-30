@@ -109,6 +109,11 @@ export const eventsApi = {
       method: 'PATCH',
       body: { status },
     }),
+  changeFeatured: (id, featured) =>
+    apiRequest(`/api/events/${encodeURIComponent(id)}/featured`, {
+      method: 'PATCH',
+      body: { featured },
+    }),
   remove: (id) => apiRequest(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 

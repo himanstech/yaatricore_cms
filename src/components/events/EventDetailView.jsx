@@ -5,7 +5,9 @@ import './EventDetailView.css';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Star } from 'lucide-react';
 import AdminShell from '@/components/layout/AdminShell';
+import { ArticleContent } from '@/components/blog/BlogDetailView';
 import StatusBadge from '@/components/ui/StatusBadge';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import EmailComposerModal from '@/components/messaging/EmailComposerModal';
@@ -17,6 +19,7 @@ import {
   fmtDate,
   fmtDateRange,
   fmtTimeAMPM,
+  getEventDurationLabel,
   inr,
   isSingleDayCategory,
 } from '@/utils/formatters';
@@ -28,6 +31,7 @@ export default function EventDetailView({ eventId }) {
     bookings,
     meta,
     changeEventStatus,
+    toggleEventFeatured,
     deleteEvent,
     markBookingsMessaged,
     processRefund,
@@ -168,6 +172,18 @@ export default function EventDetailView({ eventId }) {
           ← Back to Events List
         </Link>
         <div className="detail-bar__actions">
+          <button
+            type="button"
+            className={`btn ${ev.featured ? 'featured-detail-btn--active' : 'btn--secondary'}`}
+            onClick={() => toggleEventFeatured(ev.id, !ev.featured)}
+            title="Maximum 8 events can be featured per category"
+          >
+            <Star size={14} fill={ev.featured ? 'currentColor' : 'none'} />
+            <span>
+              {ev.featured ? 'Featured' : 'Mark Featured'} (
+              {events.filter((e) => e.category === ev.category && e.featured).length}/8)
+            </span>
+          </button>
           <label className="status-pill-select">
             <span>Status:</span>
             <select
@@ -204,19 +220,33 @@ export default function EventDetailView({ eventId }) {
               <span className="badge badge--neutral">{ev.category}</span>
               {ev.subcategory && <span className="badge badge--pink">{ev.subcategory}</span>}
               <StatusBadge status={ev.status} />
+              {ev.featured && (
+                <span className="badge badge--warning" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <Star size={11} fill="currentColor" />
+                  Featured
+                </span>
+              )}
             </div>
             <h1 className="detail-hero__title">{ev.title}</h1>
-            {ev.description && <p className="detail-hero__desc">{ev.description}</p>}
+            {ev.description && (
+              <div className="detail-hero__desc">
+                <ArticleContent content={ev.description} />
+              </div>
+            )}
             <p className="detail-hero__meta">
-              {isSingleDay ? 'Venue' : 'Departure'}: <strong>{ev.city}</strong> ·{' '}
+              {isSingleDay ? 'Venue' : 'Departure'}:{' '}
+              <strong>{ev.departureCity || ev.city}</strong> ·{' '}
               {fmtDateRange(ev.startDate, ev.endDate)}
-              {isSingleDay && ev.startTime && (
+              {(isSingleDay ? ev.startTime : ev.departureTime || ev.startTime) && (
                 <>
                   {' '}
-                  · <strong style={{ color: 'var(--color-pink-soft)' }}>{fmtTimeAMPM(ev.startTime)}</strong>
+                  ·{' '}
+                  <strong style={{ color: 'var(--color-pink-soft)' }}>
+                    {fmtTimeAMPM(isSingleDay ? ev.startTime : ev.departureTime || ev.startTime)}
+                  </strong>
                 </>
               )}
-              {!isSingleDay && ev.duration ? ` · ${ev.duration}` : ''} · {ev.capacity} seats
+              {getEventDurationLabel(ev) ? ` · ${getEventDurationLabel(ev)}` : ''} · {ev.capacity} seats
             </p>
           </div>
 
@@ -242,14 +272,31 @@ export default function EventDetailView({ eventId }) {
             {!isSingleDay && ev.dayList?.length > 0 && (
               <div className="detail-block">
                 <h3 className="detail-block__title">Itinerary ({ev.dayList.length} Days)</h3>
-                {ev.dayList.map((d, idx) => (
-                  <div key={idx} className="itinerary-item">
-                    <div className="itinerary-item__title">
-                      Day {idx + 1}: {d.title}
+                {ev.dayList.map((d, idx) => {
+                  const lines = String(d.desc || '')
+                    .split('\n')
+                    .map((l) => l.trim())
+                    .filter(Boolean);
+                  const isBullets =
+                    lines.length > 1 || lines.some((l) => /^[•\-*]\s+/.test(l));
+                  return (
+                    <div key={idx} className="itinerary-item">
+                      <div className="itinerary-item__title">
+                        Day {idx + 1}: {d.title}
+                      </div>
+                      {lines.length > 0 &&
+                        (isBullets ? (
+                          <ul className="itinerary-item__bullets">
+                            {lines.map((line, lIdx) => (
+                              <li key={lIdx}>{line.replace(/^[•\-*]\s*/, '')}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div className="itinerary-item__desc">{lines[0]}</div>
+                        ))}
                     </div>
-                    <div className="itinerary-item__desc">{d.desc}</div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -281,16 +328,64 @@ export default function EventDetailView({ eventId }) {
           </div>
 
           <div className="detail-block">
-            {ev.otherInfo && (
-              <div className="callout callout--blue">
-                <strong>Other Info:</strong> {ev.otherInfo}
+            {Array.isArray(ev.otherInfoList) && ev.otherInfoList.length > 0 ? (
+              <div className="detail-block">
+                <h3 className="detail-block__title">Other Info</h3>
+                {ev.otherInfoList.map((item, idx) => {
+                  const lines = String(item.desc || '')
+                    .split('\n')
+                    .map((l) => l.trim())
+                    .filter(Boolean);
+                  const isBullets =
+                    lines.length > 1 || lines.some((l) => /^[•\-*]\s+/.test(l));
+                  return (
+                    <div key={idx} className="itinerary-item">
+                      {item.title && (
+                        <div className="itinerary-item__title">{item.title}</div>
+                      )}
+                      {lines.length > 0 &&
+                        (isBullets ? (
+                          <ul className="itinerary-item__bullets">
+                            {lines.map((line, lIdx) => (
+                              <li key={lIdx}>{line.replace(/^[•\-*]\s*/, '')}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div className="itinerary-item__desc">{lines[0]}</div>
+                        ))}
+                    </div>
+                  );
+                })}
               </div>
+            ) : (
+              ev.otherInfo && (
+                <div className="callout callout--blue">
+                  <strong>Other Info:</strong> {ev.otherInfo}
+                </div>
+              )
             )}
-            {ev.policy && (
-              <div className="callout callout--amber">
-                <strong>Cancellation Policy:</strong> {ev.policy}
-              </div>
-            )}
+            {ev.policy && (() => {
+              const lines = String(ev.policy)
+                .split('\n')
+                .map((l) => l.trim())
+                .filter(Boolean);
+              const isBullets =
+                lines.length > 1 || lines.some((l) => /^[•\-*]\s+/.test(l));
+              return (
+                <div className="callout callout--amber">
+                  <strong>Policy:</strong>
+                  {isBullets ? (
+                    <ul className="itinerary-item__bullets">
+                      {lines.map((line, lIdx) => (
+                        <li key={lIdx}>{line.replace(/^[•\-*]\s*/, '')}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <> {lines[0]}</>
+                  )}
+                </div>
+              );
+            })()}
             {ev.faqs?.length > 0 && (
               <div className="detail-block">
                 <h3 className="detail-block__title">FAQs</h3>
@@ -333,11 +428,15 @@ export default function EventDetailView({ eventId }) {
               </span>
             </div>
             <div className="gallery-grid">
-              {ev.galleryImages.map((src, idx) => (
-                <div key={idx} className="gallery-thumb">
-                  <img src={src} alt={`Gallery photo ${idx + 1}`} />
-                </div>
-              ))}
+              {ev.galleryImages.map((item, idx) => {
+                const url = typeof item === 'string' ? item : item?.url || '';
+                if (!url) return null;
+                return (
+                  <div key={idx} className="gallery-thumb">
+                    <img src={url} alt={`Gallery photo ${idx + 1}`} />
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

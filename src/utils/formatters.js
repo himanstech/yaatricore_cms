@@ -61,6 +61,70 @@ export function fmtDateRange(start, end) {
   return `${fmtDate(start)} – ${fmtDate(end)}`;
 }
 
+export function parseHoursMinutes(durationStr) {
+  const s = String(durationStr || '').trim();
+  if (!s || /\d+\s*d\b/i.test(s)) return { hours: '', minutes: '' };
+
+  // Handle decimal hours like "2.5 Hours" / "1.5 hr" / "2.5h"
+  const decMatch = s.match(/^(\d+\.\d+)\s*(?:hours?|hrs?|h)\b/i);
+  if (decMatch) {
+    const totalMins = Math.round(Number(decMatch[1]) * 60);
+    return { hours: Math.floor(totalMins / 60), minutes: totalMins % 60 };
+  }
+
+  const hMatch = s.match(/(\d+)\s*(?:hours?|hrs?|h)\b/i);
+  const mMatch = s.match(/(\d+)\s*(?:minutes?|mins?|m)\b/i);
+  if (!hMatch && !mMatch) return { hours: '', minutes: '' };
+
+  return {
+    hours: hMatch ? Number(hMatch[1]) : 0,
+    minutes: mMatch ? Math.min(59, Number(mMatch[1])) : 0,
+  };
+}
+
+export function formatHoursMinutes(hours, minutes) {
+  const hasHours = hours !== '' && hours !== null && hours !== undefined;
+  const hasMins = minutes !== '' && minutes !== null && minutes !== undefined;
+  if (!hasHours && !hasMins) return '';
+  const h = hasHours ? Math.max(0, Math.floor(Number(hours) || 0)) : 0;
+  const m = hasMins ? Math.min(59, Math.max(0, Math.floor(Number(minutes) || 0))) : 0;
+  if (h === 0 && m === 0) return '';
+  const parts = [];
+  if (h > 0) parts.push(`${h} ${h === 1 ? 'Hour' : 'Hours'}`);
+  if (m > 0) parts.push(`${m} ${m === 1 ? 'Min' : 'Mins'}`);
+  return parts.join(' ');
+}
+
+export function parseDaysNights(durationStr) {
+  const m = String(durationStr || '').match(/^(\d+)\s*D(?:\s*\/\s*(\d+)\s*N)?$/i);
+  if (!m) return { days: '', nights: '' };
+  return {
+    days: Number(m[1]),
+    nights: m[2] !== undefined ? Number(m[2]) : 0,
+  };
+}
+
+export function formatDaysNights(days, nights) {
+  const hasDays = days !== '' && days !== null && days !== undefined;
+  const hasNights = nights !== '' && nights !== null && nights !== undefined;
+  if (!hasDays && !hasNights) return '';
+  const d = hasDays ? Math.max(0, Math.floor(Number(days) || 0)) : 0;
+  const n = hasNights ? Math.max(0, Math.floor(Number(nights) || 0)) : 0;
+  return n > 0 ? `${d}D / ${n}N` : `${d}D`;
+}
+
+export function getEventDurationLabel(ev) {
+  if (!ev) return '';
+  if (!isSingleDayCategory(ev.category)) {
+    const formatted = formatDaysNights(ev.durationDays, ev.durationNights);
+    if (formatted) return formatted;
+  } else {
+    const formattedHM = formatHoursMinutes(ev.durationHours, ev.durationMinutes);
+    if (formattedHM) return formattedHM;
+  }
+  return ev.duration || '';
+}
+
 export function defaultEventDraft() {
   return {
     title: '',
@@ -68,19 +132,33 @@ export function defaultEventDraft() {
     category: 'Group Trips',
     subcategory: 'Weekend Getaway',
     city: '',
+    departureCity: '',
     startDate: '2027-02-20',
     endDate: '2027-02-24',
     duration: '5D / 4N',
-    startTime: '10:00',
+    durationDays: 5,
+    durationNights: 4,
+    durationHours: '',
+    durationMinutes: '',
+    startTime: '18:00',
+    departureTime: '18:00',
     dayList: [
       {
         title: 'Arrival & Base Camp Check-in',
         desc: 'Meet the trip leader, transfer to stay, and evening briefing.',
+        activities: [
+          {
+            time: '06:00 PM',
+            title: 'Meet trip leader & group check-in',
+            desc: 'Welcome briefing, room allocation, and quick icebreaker.',
+          },
+        ],
       },
     ],
     inclusions: ['Stay & Accommodation', 'Breakfast & Dinner', 'Local Transfers'],
     exclusions: ['Flights / Trains', 'Personal expenses'],
     otherInfo: '',
+    otherInfoList: [],
     faqs: [],
     coverImage: '',
     galleryImages: [],

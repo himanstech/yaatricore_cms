@@ -5,9 +5,20 @@
   align-items: start;
 }
 
+.blog-editor-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 @media (min-width: 1024px) {
   .blog-editor-grid {
     grid-template-columns: 2fr 1fr;
+  }
+
+  .blog-editor-left {
+    position: sticky;
+    top: var(--blog-left-sticky-top, 24px);
   }
 }
 

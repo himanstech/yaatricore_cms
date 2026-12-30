@@ -39,6 +39,7 @@ export function ArticleContent({ content }) {
   const lines = String(content || '').split('\n');
   const blocks = [];
   let listItems = [];
+  let tableRows = [];
 
   const flushList = () => {
     if (listItems.length) {
@@ -53,26 +54,75 @@ export function ArticleContent({ content }) {
     }
   };
 
+  const flushTable = () => {
+    if (!tableRows.length) return;
+    const rows = tableRows
+      .filter((r) => !/^\|\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(r))
+      .map((r) =>
+        r
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((c) => c.trim())
+      );
+    if (rows.length) {
+      const [header, ...body] = rows;
+      blocks.push(
+        <div key={`tbl-${blocks.length}`} className="blog-detail__table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                {header.map((cell, ci) => (
+                  <th key={ci}>{renderInline(cell)}</th>
+                ))}
+              </tr>
+            </thead>
+            {body.length > 0 && (
+              <tbody>
+                {body.map((row, ri) => (
+                  <tr key={ri}>
+                    {row.map((cell, ci) => (
+                      <td key={ci}>{renderInline(cell)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            )}
+          </table>
+        </div>
+      );
+    }
+    tableRows = [];
+  };
+
   lines.forEach((raw, idx) => {
     const line = raw.trim();
     if (!line) {
       flushList();
+      flushTable();
       return;
     }
+    if (/^\|.+\|$/.test(line)) {
+      flushList();
+      tableRows.push(line);
+      return;
+    }
+    flushTable();
     if (line.startsWith('## ')) {
       flushList();
       blocks.push(<h2 key={idx}>{renderInline(line.slice(3))}</h2>);
     } else if (line.startsWith('### ')) {
       flushList();
       blocks.push(<h3 key={idx}>{renderInline(line.slice(4))}</h3>);
-    } else if (line.startsWith('- ')) {
-      listItems.push(line.slice(2));
+    } else if (/^[•\-*]\s+/.test(line)) {
+      listItems.push(line.replace(/^[•\-*]\s+/, ''));
     } else {
       flushList();
       blocks.push(<p key={idx}>{renderInline(line)}</p>);
     }
   });
   flushList();
+  flushTable();
 
   return <div className="article-prose">{blocks}</div>;
 }

@@ -5,14 +5,29 @@ import './Modal.css';
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
+let openModalCount = 0;
+let prevBodyOverflow = '';
+
 export default function Modal({ isOpen, onClose, title, eyebrow, eyebrowTone, size, children, footer }) {
   useEffect(() => {
     if (!isOpen) return;
+    if (openModalCount === 0) {
+      prevBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openModalCount += 1;
+
     const onKey = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = prevBodyOverflow;
+      }
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;

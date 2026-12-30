@@ -2,16 +2,21 @@
 
 import './EventBuilderView.css';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminShell from '@/components/layout/AdminShell';
+import { ArticleContent } from '@/components/blog/BlogDetailView';
 import { useAdmin } from '@/context/AdminContext';
 import {
   calcGst,
   calcTotal,
   defaultEventDraft,
+  formatDaysNights,
+  formatHoursMinutes,
   inr,
   isSingleDayCategory,
+  parseDaysNights,
+  parseHoursMinutes,
 } from '@/utils/formatters';
 
 const MAX_GALLERY = 5;
@@ -28,17 +33,82 @@ export default function EventBuilderView({ editEventId = null }) {
     : Object.keys(categoryMap);
 
   const existing = editEventId ? events.find((e) => e.id === editEventId) : null;
-  const [draft, setDraft] = useState(() =>
-    existing ? JSON.parse(JSON.stringify(existing)) : defaultEventDraft()
-  );
+  const [draft, setDraft] = useState(() => {
+    if (!existing) return defaultEventDraft();
+    const copy = JSON.parse(JSON.stringify(existing));
+    const parsed = parseDaysNights(copy.duration);
+    const parsedHM = isSingleDayCategory(copy.category)
+      ? parseHoursMinutes(copy.duration)
+      : { hours: '', minutes: '' };
+    return {
+      ...copy,
+      departureCity: copy.departureCity || copy.city || '',
+      departureTime: copy.departureTime || copy.startTime || '',
+      durationDays:
+        copy.durationDays !== null && copy.durationDays !== undefined
+          ? copy.durationDays
+          : parsed.days,
+      durationNights:
+        copy.durationNights !== null && copy.durationNights !== undefined
+          ? copy.durationNights
+          : parsed.nights,
+      durationHours:
+        copy.durationHours !== null && copy.durationHours !== undefined
+          ? copy.durationHours
+          : parsedHM.hours,
+      durationMinutes:
+        copy.durationMinutes !== null && copy.durationMinutes !== undefined
+          ? copy.durationMinutes
+          : parsedHM.minutes,
+      otherInfoList:
+        Array.isArray(copy.otherInfoList) && copy.otherInfoList.length > 0
+          ? copy.otherInfoList
+          : String(copy.otherInfo || '').trim()
+          ? [{ title: '', desc: String(copy.otherInfo).trim() }]
+          : [],
+    };
+  });
   const [step, setStep] = useState(1);
   const [newInc, setNewInc] = useState('');
   const [newExc, setNewExc] = useState('');
   const [dragActive, setDragActive] = useState(false);
+  const [descPreview, setDescPreview] = useState(false);
+  const descRef = useRef(null);
+
+  const insertDescFormat = (type) => {
+    const ta = descRef.current;
+    const current = draft.description || '';
+    const start = ta ? ta.selectionStart || 0 : current.length;
+    const end = ta ? ta.selectionEnd || 0 : current.length;
+    const selected = current.slice(start, end);
+    const snippets = {
+      h2: `\n## ${selected || 'Section Heading'}\n`,
+      h3: `\n### ${selected || 'Subheading'}\n`,
+      bold: `**${selected || 'bold text'}**`,
+      list: '\n- First point\n- Second point\n',
+      table: '\n| Column 1 | Column 2 |\n| --- | --- |\n| Value 1 | Value 2 |\n',
+      link: `[${selected || 'Explore upcoming trips'}](/events)`,
+      cta: '\n[Call Our Travel Expert](tel:+919816044210)\n',
+    };
+    const ins = snippets[type] || '';
+    const next = current.slice(0, start) + ins + current.slice(end);
+    update({ description: next });
+    setDescPreview(false);
+    setTimeout(() => {
+      if (descRef.current) {
+        descRef.current.focus();
+        descRef.current.setSelectionRange(start + ins.length, start + ins.length);
+      }
+    }, 0);
+  };
 
   const isEdit = Boolean(existing);
   const isSingleDay = isSingleDayCategory(draft.category);
   const hint = subcategoryHints[draft.subcategory] || 'Add helpful details for guests.';
+  const featuredCountInCategory = events.filter(
+    (e) => e.category === draft.category && e.featured && (!existing || e.id !== existing.id)
+  ).length;
+  const featuredLimitReached = !draft.featured && featuredCountInCategory >= 8;
 
   const steps = [
     '1. Basic Info',
@@ -51,19 +121,51 @@ export default function EventBuilderView({ editEventId = null }) {
 
   const onCategoryChange = (cat) => {
     const firstSub = (categoryMap[cat] && categoryMap[cat][0]) || '';
+    const nextIsSingleDay = isSingleDayCategory(cat);
+    const currentDuration = String(draft.duration || '').trim();
+    let nextDuration = currentDuration;
+    let nextDays = draft.durationDays;
+    let nextNights = draft.durationNights;
+    let nextHours = draft.durationHours ?? '';
+    let nextMinutes = draft.durationMinutes ?? '';
+    if (nextIsSingleDay) {
+      if (/\d+\s*d\b/i.test(currentDuration)) {
+        nextDuration = '';
+        nextDays = '';
+        nextNights = '';
+        nextHours = '';
+        nextMinutes = '';
+      } else if (nextHours === '' && nextMinutes === '') {
+        const parsedHM = parseHoursMinutes(currentDuration);
+        nextHours = parsedHM.hours;
+        nextMinutes = parsedHM.minutes;
+      }
+    } else if (!nextIsSingleDay && (!currentDuration || /(hour|hr|min)/i.test(currentDuration))) {
+      nextDuration = '5D / 4N';
+      nextDays = 5;
+      nextNights = 4;
+      nextHours = '';
+      nextMinutes = '';
+    }
     update({
       category: cat,
       subcategory: firstSub,
-      ...(isSingleDayCategory(cat)
+      duration: nextDuration,
+      durationDays: nextDays,
+      durationNights: nextNights,
+      durationHours: nextHours,
+      durationMinutes: nextMinutes,
+      ...(nextIsSingleDay
         ? { endDate: draft.startDate, startTime: draft.startTime || '10:00' }
-        : {}),
+        : { departureTime: draft.departureTime || draft.startTime || '18:00' }),
     });
   };
 
-  // Time picker helpers
-  const curTime = draft.startTime || '10:00';
+  // Time picker helpers (shared for single-day startTime & trip departureTime)
+  const activeTimeKey = isSingleDay ? 'startTime' : 'departureTime';
+  const curTime = (isSingleDay ? draft.startTime : draft.departureTime || draft.startTime) || (isSingleDay ? '10:00' : '18:00');
   const [hhStr, mmStr] = curTime.split(':');
-  const hh24 = parseInt(hhStr || '10', 10);
+  const hh24 = parseInt(hhStr || (isSingleDay ? '10' : '18'), 10);
   const curMin = MINS.includes(mmStr) ? mmStr : '00';
   const curAmPm = hh24 >= 12 ? 'PM' : 'AM';
   const curHour12 = String(hh24 % 12 || 12).padStart(2, '0');
@@ -71,7 +173,12 @@ export default function EventBuilderView({ editEventId = null }) {
   const setTimeParts = (hour12, min, ampm) => {
     let h = parseInt(hour12, 10) % 12;
     if (ampm === 'PM') h += 12;
-    update({ startTime: `${String(h).padStart(2, '0')}:${min}` });
+    const formatted = `${String(h).padStart(2, '0')}:${min}`;
+    if (isSingleDay) {
+      update({ startTime: formatted });
+    } else {
+      update({ departureTime: formatted, startTime: formatted });
+    }
   };
 
   const addTag = (key, value, clear) => {
@@ -158,12 +265,74 @@ export default function EventBuilderView({ editEventId = null }) {
       showToast('Title Required', 'Please enter a Title in Step 1.', 'error');
       return;
     }
+    const cleanCity = (draft.departureCity || draft.city || '').trim() || 'Bengaluru';
+    const cleanDepTime = isSingleDay
+      ? draft.startTime || ''
+      : draft.departureTime || draft.startTime || '';
+    const hasDays = draft.durationDays !== '' && draft.durationDays !== null && draft.durationDays !== undefined;
+    const hasNights = draft.durationNights !== '' && draft.durationNights !== null && draft.durationNights !== undefined;
+    const durationDays = !isSingleDay && hasDays ? Math.max(0, Math.floor(Number(draft.durationDays) || 0)) : null;
+    const durationNights = !isSingleDay && hasNights ? Math.max(0, Math.floor(Number(draft.durationNights) || 0)) : null;
+    const hasHours = draft.durationHours !== '' && draft.durationHours !== null && draft.durationHours !== undefined;
+    const hasMinutes = draft.durationMinutes !== '' && draft.durationMinutes !== null && draft.durationMinutes !== undefined;
+    const durationHours = isSingleDay && hasHours ? Math.max(0, Math.floor(Number(draft.durationHours) || 0)) : null;
+    const durationMinutes =
+      isSingleDay && hasMinutes
+        ? Math.min(59, Math.max(0, Math.floor(Number(draft.durationMinutes) || 0)))
+        : null;
+    const durationStr = isSingleDay
+      ? formatHoursMinutes(durationHours, durationMinutes) || (draft.duration || '').trim()
+      : formatDaysNights(durationDays, durationNights) || (draft.duration || '').trim() || '3D / 2N';
+
+    if (!isSingleDay && (durationDays === null || durationDays < 1)) {
+      setStep(1);
+      showToast('Days Required', 'Please enter at least 1 day for the trip duration.', 'error');
+      return;
+    }
+
+    const cleanBullets = (raw) =>
+      String(raw || '')
+        .split('\n')
+        .map((line) => line.replace(/^\s*[•\-*]\s*$/, '').trimEnd())
+        .filter((line) => line.trim() !== '')
+        .join('\n');
+
+    const sanitizedDayList = (draft.dayList || [])
+      .filter((day) => day && String(day.title || '').trim())
+      .map((day) => ({
+        title: String(day.title).trim(),
+        desc: cleanBullets(day.desc),
+      }));
+
+    const sanitizedOtherInfoList = (draft.otherInfoList || [])
+      .map((item) => ({
+        title: String(item?.title || '').trim(),
+        desc: cleanBullets(item?.desc),
+      }))
+      .filter((item) => item.title || item.desc);
+
+    const otherInfoFallback = sanitizedOtherInfoList
+      .map((item) => [item.title, item.desc].filter(Boolean).join('\n'))
+      .filter(Boolean)
+      .join('\n\n');
+
     const payload = {
       ...draft,
       title: draft.title.trim(),
       description: (draft.description || '').trim(),
-      city: draft.city.trim() || 'Bengaluru',
-      duration: isSingleDay ? '' : draft.duration.trim() || '3D / 2N',
+      city: cleanCity,
+      departureCity: cleanCity,
+      startTime: cleanDepTime,
+      departureTime: isSingleDay ? '' : cleanDepTime,
+      durationDays,
+      durationNights,
+      durationHours,
+      durationMinutes,
+      duration: durationStr,
+      dayList: sanitizedDayList,
+      otherInfoList: sanitizedOtherInfoList,
+      otherInfo: otherInfoFallback,
+      policy: cleanBullets(draft.policy),
       price: Number(draft.price) || 0,
       capacity: Number(draft.capacity) || 10,
     };
@@ -247,29 +416,73 @@ export default function EventBuilderView({ editEventId = null }) {
             </div>
             <div className="field" style={{ gridColumn: '1 / -1' }}>
               <label className="field__label">{draft.category} Description *</label>
-              <textarea
-                rows={3}
-                className="textarea"
-                value={draft.description || ''}
-                onChange={(e) => update({ description: e.target.value })}
-                placeholder="Write a short, engaging overview..."
-              />
+              <div className="event-editor-shell">
+                <div className="event-editor-toolbar">
+                  <div className="event-editor-toolbar__group">
+                    <button type="button" className="event-editor-tool-btn" onClick={() => insertDescFormat('h2')}>
+                      H2
+                    </button>
+                    <button type="button" className="event-editor-tool-btn" onClick={() => insertDescFormat('h3')}>
+                      H3
+                    </button>
+                    <button type="button" className="event-editor-tool-btn" onClick={() => insertDescFormat('bold')}>
+                      Bold
+                    </button>
+                    <button type="button" className="event-editor-tool-btn" onClick={() => insertDescFormat('list')}>
+                      List
+                    </button>
+                    <button type="button" className="event-editor-tool-btn" onClick={() => insertDescFormat('table')}>
+                      Table
+                    </button>
+                    <button type="button" className="event-editor-tool-btn" onClick={() => insertDescFormat('link')}>
+                      Link
+                    </button>
+                    <button type="button" className="event-editor-tool-btn" onClick={() => insertDescFormat('cta')}>
+                      Call CTA
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--soft-pink btn--sm"
+                    onClick={() => setDescPreview((v) => !v)}
+                  >
+                    {descPreview ? 'Back to Edit' : 'Preview'}
+                  </button>
+                </div>
+                {descPreview ? (
+                  <div className="event-editor-preview">
+                    {(draft.description || '').trim() ? (
+                      <ArticleContent content={draft.description} />
+                    ) : (
+                      <p style={{ fontSize: 12, color: 'var(--color-slate-500)' }}>
+                        Nothing to preview yet.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <textarea
+                    ref={descRef}
+                    rows={7}
+                    className="textarea"
+                    value={draft.description || ''}
+                    onChange={(e) => update({ description: e.target.value })}
+                    placeholder="Write an engaging overview... Use ## for H2 headings, ### for H3, **bold**, - for bullet lists, and [Label](url) for links."
+                  />
+                )}
+              </div>
             </div>
-            <div className="field" style={{ gridColumn: '1 / -1' }}>
-              <label className="field__label">
-                {isSingleDay ? 'City / Venue *' : 'Departure City *'}
-              </label>
-              <input
-                type="text"
-                className="input"
-                value={draft.city}
-                onChange={(e) => update({ city: e.target.value })}
-                placeholder={isSingleDay ? 'e.g. Indiranagar, Bengaluru' : 'e.g. Delhi / Guwahati'}
-              />
-            </div>
-
             {isSingleDay ? (
               <>
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <label className="field__label">City / Venue *</label>
+                  <input
+                    type="text"
+                    className="input"
+                    value={draft.city}
+                    onChange={(e) => update({ city: e.target.value, departureCity: e.target.value })}
+                    placeholder="e.g. Indiranagar, Bengaluru"
+                  />
+                </div>
                 <div className="field">
                   <label className="field__label">Event Date *</label>
                   <input
@@ -318,9 +531,101 @@ export default function EventBuilderView({ editEventId = null }) {
                     </select>
                   </div>
                 </div>
+                <div className="field">
+                  <label className="field__label">Duration — Hours</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="input"
+                    value={draft.durationHours ?? ''}
+                    onChange={(e) => {
+                      const val =
+                        e.target.value === ''
+                          ? ''
+                          : Math.max(0, Math.floor(Number(e.target.value)));
+                      update({
+                        durationHours: val,
+                        duration: formatHoursMinutes(val, draft.durationMinutes),
+                      });
+                    }}
+                    placeholder="e.g. 2"
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label">Duration — Minutes</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="59"
+                    step="1"
+                    className="input"
+                    value={draft.durationMinutes ?? ''}
+                    onChange={(e) => {
+                      const val =
+                        e.target.value === ''
+                          ? ''
+                          : Math.min(59, Math.max(0, Math.floor(Number(e.target.value))));
+                      update({
+                        durationMinutes: val,
+                        duration: formatHoursMinutes(draft.durationHours, val),
+                      });
+                    }}
+                    placeholder="e.g. 30"
+                  />
+                </div>
               </>
             ) : (
               <>
+                <div className="field">
+                  <label className="field__label">Departure City *</label>
+                  <input
+                    type="text"
+                    className="input"
+                    value={draft.departureCity || draft.city || ''}
+                    onChange={(e) => update({ city: e.target.value, departureCity: e.target.value })}
+                    placeholder="e.g. Delhi / Guwahati"
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label">Departure Time (AM / PM)</label>
+                  <div className="time-picker-row">
+                    <select
+                      aria-label="Departure Hour"
+                      className="select"
+                      value={curHour12}
+                      onChange={(e) => setTimeParts(e.target.value, curMin, curAmPm)}
+                    >
+                      {HOURS_12.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                    <span style={{ fontWeight: 800, color: 'var(--color-slate-400)' }}>:</span>
+                    <select
+                      aria-label="Departure Minute"
+                      className="select"
+                      value={curMin}
+                      onChange={(e) => setTimeParts(curHour12, e.target.value, curAmPm)}
+                    >
+                      {MINS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Departure AM or PM"
+                      className="select time-picker-row__ampm"
+                      value={curAmPm}
+                      onChange={(e) => setTimeParts(curHour12, curMin, e.target.value)}
+                    >
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
+                  </div>
+                </div>
                 <div className="field">
                   <label className="field__label">Start Date *</label>
                   <input
@@ -339,18 +644,65 @@ export default function EventBuilderView({ editEventId = null }) {
                     onChange={(e) => update({ endDate: e.target.value })}
                   />
                 </div>
-                <div className="field" style={{ gridColumn: '1 / -1' }}>
-                  <label className="field__label">Duration (Days / Nights) *</label>
+                <div className="field">
+                  <label className="field__label">Duration — Days *</label>
                   <input
-                    type="text"
+                    type="number"
+                    min="1"
+                    step="1"
                     className="input"
-                    value={draft.duration}
-                    onChange={(e) => update({ duration: e.target.value })}
-                    placeholder="e.g. 5D / 4N"
+                    value={draft.durationDays ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? '' : Math.max(0, Math.floor(Number(e.target.value)));
+                      update({
+                        durationDays: val,
+                        duration: formatDaysNights(val, draft.durationNights),
+                      });
+                    }}
+                    placeholder="e.g. 5"
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label">Duration — Nights *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="input"
+                    value={draft.durationNights ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? '' : Math.max(0, Math.floor(Number(e.target.value)));
+                      update({
+                        durationNights: val,
+                        duration: formatDaysNights(draft.durationDays, val),
+                      });
+                    }}
+                    placeholder="e.g. 4"
                   />
                 </div>
               </>
             )}
+            <div className="featured-toggle-card" style={{ gridColumn: '1 / -1' }}>
+              <div>
+                <div className="featured-toggle-card__title">
+                  Feature on Home Page ({featuredCountInCategory + (draft.featured ? 1 : 0)} / 8 in {draft.category})
+                </div>
+                <div className="featured-toggle-card__sub">
+                  {featuredLimitReached
+                    ? `Maximum 8 featured events reached in ${draft.category}. Unfeature one first.`
+                    : 'Only featured events appear in the category section on the website home page.'}
+                </div>
+              </div>
+              <label className={`featured-switch ${featuredLimitReached ? 'featured-switch--disabled' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.featured)}
+                  disabled={featuredLimitReached}
+                  onChange={(e) => update({ featured: e.target.checked })}
+                />
+                <span className="featured-switch__track" />
+              </label>
+            </div>
           </div>
         )}
 
@@ -371,22 +723,18 @@ export default function EventBuilderView({ editEventId = null }) {
                     type="button"
                     className="btn btn--soft-pink btn--sm"
                     onClick={() =>
-                      update({ dayList: [...(draft.dayList || []), { title: '', desc: '' }] })
+                      update({
+                        dayList: [...(draft.dayList || []), { title: '', desc: '' }],
+                      })
                     }
                   >
                     + Add Day
                   </button>
                 </div>
                 {(draft.dayList || []).map((day, idx) => (
-                  <div
-                    key={idx}
-                    className="itinerary-item"
-                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                  >
+                  <div key={idx} className="itinerary-item itinerary-day-editor">
                     <div className="detail-bar">
-                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-slate-300)' }}>
-                        Day {idx + 1}
-                      </span>
+                      <span className="itinerary-day-editor__badge">Day {idx + 1}</span>
                       {draft.dayList.length > 1 && (
                         <button
                           type="button"
@@ -398,7 +746,7 @@ export default function EventBuilderView({ editEventId = null }) {
                             update({ dayList: next });
                           }}
                         >
-                          Remove
+                          Remove Day
                         </button>
                       )}
                     </div>
@@ -406,24 +754,68 @@ export default function EventBuilderView({ editEventId = null }) {
                       type="text"
                       className="input input--sm"
                       value={day.title}
-                      placeholder="Day title..."
+                      placeholder="Day title (e.g. Solang Valley & Atal Tunnel Excursion)"
                       onChange={(e) => {
                         const next = [...draft.dayList];
                         next[idx] = { ...next[idx], title: e.target.value };
                         update({ dayList: next });
                       }}
                     />
-                    <textarea
-                      rows={2}
-                      className="textarea"
-                      value={day.desc}
-                      placeholder="Day description..."
-                      onChange={(e) => {
-                        const next = [...draft.dayList];
-                        next[idx] = { ...next[idx], desc: e.target.value };
-                        update({ dayList: next });
-                      }}
-                    />
+                    <div className="field">
+                      <label className="field__label">
+                        Activities / Description{' '}
+                        <span className="field__hint">(Press Enter for a new bullet point)</span>
+                      </label>
+                      <textarea
+                        rows={4}
+                        className="textarea"
+                        value={day.desc || ''}
+                        placeholder={'• 05:30 PM — Reporting & Trip Briefing\n• 06:00 PM — Board AC Volvo to Manali'}
+                        onFocus={() => {
+                          if (!(day.desc || '').trim()) {
+                            const next = [...draft.dayList];
+                            next[idx] = { ...next[idx], desc: '• ' };
+                            update({ dayList: next });
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter') return;
+                          e.preventDefault();
+                          const el = e.currentTarget;
+                          const value = el.value;
+                          const start = el.selectionStart;
+                          const end = el.selectionEnd;
+                          const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+                          const currentLine = value.slice(lineStart, start);
+
+                          // Pressing Enter on an empty bullet exits the bullet
+                          if (/^\s*[•\-*]\s*$/.test(currentLine)) {
+                            const nextVal = value.slice(0, lineStart) + value.slice(end);
+                            const next = [...draft.dayList];
+                            next[idx] = { ...next[idx], desc: nextVal };
+                            update({ dayList: next });
+                            requestAnimationFrame(() => {
+                              el.selectionStart = el.selectionEnd = lineStart;
+                            });
+                            return;
+                          }
+
+                          const insert = '\n• ';
+                          const nextVal = value.slice(0, start) + insert + value.slice(end);
+                          const next = [...draft.dayList];
+                          next[idx] = { ...next[idx], desc: nextVal };
+                          update({ dayList: next });
+                          requestAnimationFrame(() => {
+                            el.selectionStart = el.selectionEnd = start + insert.length;
+                          });
+                        }}
+                        onChange={(e) => {
+                          const next = [...draft.dayList];
+                          next[idx] = { ...next[idx], desc: e.target.value };
+                          update({ dayList: next });
+                        }}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -521,17 +913,115 @@ export default function EventBuilderView({ editEventId = null }) {
               </div>
             </div>
 
-            <div className="field">
-              <label className="detail-block__title">
-                Other Info <span className="field__hint">(Optional)</span>
-              </label>
-              <textarea
-                rows={3}
-                className="textarea"
-                value={draft.otherInfo || ''}
-                onChange={(e) => update({ otherInfo: e.target.value })}
-                placeholder={hint}
-              />
+            <div className="detail-block">
+              <div className="detail-bar">
+                <span className="detail-block__title">
+                  Other Info <span className="field__hint">(Optional)</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--soft-pink btn--sm"
+                  onClick={() =>
+                    update({
+                      otherInfoList: [
+                        ...(draft.otherInfoList || []),
+                        { title: '', desc: '' },
+                      ],
+                    })
+                  }
+                >
+                  + Add Info
+                </button>
+              </div>
+              {(draft.otherInfoList || []).length > 0 ? (
+                draft.otherInfoList.map((item, idx) => (
+                  <div key={idx} className="itinerary-item itinerary-day-editor">
+                    <div className="detail-bar" style={{ justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="text-link"
+                        style={{ color: 'var(--color-rose-soft)' }}
+                        onClick={() => {
+                          const next = [...draft.otherInfoList];
+                          next.splice(idx, 1);
+                          update({ otherInfoList: next });
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      className="input input--sm"
+                      value={item.title || ''}
+                      placeholder="Title (e.g. Pickup & Drop, What to Carry)"
+                      onChange={(e) => {
+                        const next = [...draft.otherInfoList];
+                        next[idx] = { ...next[idx], title: e.target.value };
+                        update({ otherInfoList: next });
+                      }}
+                    />
+                    <div className="field">
+                      <label className="field__label">
+                        Details / Description{' '}
+                        <span className="field__hint">(Press Enter for a new bullet point)</span>
+                      </label>
+                      <textarea
+                        rows={4}
+                        className="textarea"
+                        value={item.desc || ''}
+                        placeholder={'• Carry warm layers and sturdy trekking shoes\n• Reporting time is 30 mins prior'}
+                        onFocus={() => {
+                          if (!(item.desc || '').trim()) {
+                            const next = [...draft.otherInfoList];
+                            next[idx] = { ...next[idx], desc: '• ' };
+                            update({ otherInfoList: next });
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter') return;
+                          e.preventDefault();
+                          const el = e.currentTarget;
+                          const value = el.value;
+                          const start = el.selectionStart;
+                          const end = el.selectionEnd;
+                          const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+                          const currentLine = value.slice(lineStart, start);
+
+                          if (/^\s*[•\-*]\s*$/.test(currentLine)) {
+                            const nextVal = value.slice(0, lineStart) + value.slice(end);
+                            const next = [...draft.otherInfoList];
+                            next[idx] = { ...next[idx], desc: nextVal };
+                            update({ otherInfoList: next });
+                            requestAnimationFrame(() => {
+                              el.selectionStart = el.selectionEnd = lineStart;
+                            });
+                            return;
+                          }
+
+                          const insert = '\n• ';
+                          const nextVal = value.slice(0, start) + insert + value.slice(end);
+                          const next = [...draft.otherInfoList];
+                          next[idx] = { ...next[idx], desc: nextVal };
+                          update({ otherInfoList: next });
+                          requestAnimationFrame(() => {
+                            el.selectionStart = el.selectionEnd = start + insert.length;
+                          });
+                        }}
+                        onChange={(e) => {
+                          const next = [...draft.otherInfoList];
+                          next[idx] = { ...next[idx], desc: e.target.value };
+                          update({ otherInfoList: next });
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p style={{ fontSize: 11, color: 'var(--color-slate-500)' }}>
+                  No additional info added yet.
+                </p>
+              )}
             </div>
 
             <div className="detail-block">
@@ -691,23 +1181,27 @@ export default function EventBuilderView({ editEventId = null }) {
 
               {gallery.length > 0 && (
                 <div className="gallery-grid">
-                  {gallery.map((src, idx) => (
-                    <div key={idx} className="gallery-thumb">
-                      <img src={src} alt={`Gallery image ${idx + 1}`} />
-                      <button
-                        type="button"
-                        className="gallery-thumb__remove"
-                        onClick={() => {
-                          const next = [...gallery];
-                          next.splice(idx, 1);
-                          update({ galleryImages: next });
-                        }}
-                        aria-label={`Remove image ${idx + 1}`}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
+                  {gallery.map((item, idx) => {
+                    const url = typeof item === 'string' ? item : item?.url || '';
+                    if (!url) return null;
+                    return (
+                      <div key={idx} className="gallery-thumb">
+                        <img src={url} alt={`Gallery image ${idx + 1}`} />
+                        <button
+                          type="button"
+                          className="gallery-thumb__remove"
+                          onClick={() => {
+                            const next = [...gallery];
+                            next.splice(idx, 1);
+                            update({ galleryImages: next });
+                          }}
+                          aria-label={`Remove image ${idx + 1}`}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -793,14 +1287,46 @@ export default function EventBuilderView({ editEventId = null }) {
 
             <div className="field">
               <label className="field__label">
-                Cancellation Policy <span className="field__hint">(Optional)</span>
+                Policy{' '}
+                <span className="field__hint">(Optional · Press Enter for a new bullet point)</span>
               </label>
               <textarea
-                rows={3}
+                rows={4}
                 className="textarea"
                 value={draft.policy || ''}
+                onFocus={() => {
+                  if (!(draft.policy || '').trim()) {
+                    update({ policy: '• ' });
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  const el = e.currentTarget;
+                  const value = el.value;
+                  const start = el.selectionStart;
+                  const end = el.selectionEnd;
+                  const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+                  const currentLine = value.slice(lineStart, start);
+
+                  if (/^\s*[•\-*]\s*$/.test(currentLine)) {
+                    const nextVal = value.slice(0, lineStart) + value.slice(end);
+                    update({ policy: nextVal });
+                    requestAnimationFrame(() => {
+                      el.selectionStart = el.selectionEnd = lineStart;
+                    });
+                    return;
+                  }
+
+                  const insert = '\n• ';
+                  const nextVal = value.slice(0, start) + insert + value.slice(end);
+                  update({ policy: nextVal });
+                  requestAnimationFrame(() => {
+                    el.selectionStart = el.selectionEnd = start + insert.length;
+                  });
+                }}
                 onChange={(e) => update({ policy: e.target.value })}
-                placeholder="e.g. Free cancellation up to 7 days before departure. 50% refund between 3–6 days."
+                placeholder={'• Free cancellation up to 7 days before departure.\n• 50% refund between 3–6 days.'}
               />
             </div>
           </div>

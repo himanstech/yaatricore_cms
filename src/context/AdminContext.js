@@ -71,11 +71,17 @@ function normalizeEvent(ev) {
     ...ev,
     id: ev.id || ev._id,
     coverImage: ev.coverImage || ev.image || '',
-    galleryImages: Array.isArray(ev.galleryImages) ? ev.galleryImages : [],
+    galleryImages: Array.isArray(ev.galleryImages)
+      ? ev.galleryImages
+          .map((img) => (typeof img === 'string' ? img : img?.url || ''))
+          .filter(Boolean)
+      : [],
     dayList: Array.isArray(ev.dayList) ? ev.dayList : [],
+    otherInfoList: Array.isArray(ev.otherInfoList) ? ev.otherInfoList : [],
     inclusions: Array.isArray(ev.inclusions) ? ev.inclusions : [],
     exclusions: Array.isArray(ev.exclusions) ? ev.exclusions : [],
     faqs: Array.isArray(ev.faqs) ? ev.faqs : [],
+    featured: Boolean(ev.featured),
   };
 }
 
@@ -506,6 +512,58 @@ export function AdminProvider({ children }) {
     [showToast]
   );
 
+  const toggleEventFeatured = useCallback(
+    async (eventId, nextFeatured) => {
+      const target = events.find((e) => e.id === eventId);
+      if (!target) return false;
+      const desired = typeof nextFeatured === 'boolean' ? nextFeatured : !target.featured;
+      if (target.featured === desired) return true;
+
+      if (desired) {
+        const featuredInCat = events.filter(
+          (e) => e.category === target.category && e.featured && e.id !== target.id
+        ).length;
+        if (featuredInCat >= 8) {
+          showToast(
+            'Featured Limit Reached',
+            `Maximum 8 events can be featured in ${target.category}. Unfeature one first.`,
+            'warning'
+          );
+          return false;
+        }
+      }
+
+      try {
+        let res;
+        try {
+          res = await eventsApi.changeFeatured(eventId, desired);
+        } catch (err) {
+          if (err?.status === 404 || /404|not found|route/i.test(err?.message || '')) {
+            res = await eventsApi.update(eventId, { featured: desired });
+          } else {
+            throw err;
+          }
+        }
+        const updated = normalizeEvent(res?.data);
+        setEvents((prev) =>
+          prev.map((e) => (e.id === eventId ? updated || { ...e, featured: desired } : e))
+        );
+        showToast(
+          desired ? 'Marked as Featured' : 'Removed from Featured',
+          desired
+            ? `"${target.title}" is now featured in ${target.category}.`
+            : `"${target.title}" is no longer featured.`,
+          desired ? 'success' : 'info'
+        );
+        return true;
+      } catch (err) {
+        showToast('Featured Update Failed', err.message, 'error');
+        return false;
+      }
+    },
+    [events, showToast]
+  );
+
   const changeEventStatus = useCallback(
     async (eventId, newStatus) => {
       const target = events.find((e) => e.id === eventId);
@@ -893,6 +951,7 @@ export function AdminProvider({ children }) {
         createEvent,
         updateEvent,
         changeEventStatus,
+        toggleEventFeatured,
         deleteEvent,
         markBookingsMessaged,
         processRefund,
