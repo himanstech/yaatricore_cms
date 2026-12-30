@@ -100,7 +100,6 @@
   background-color: var(--color-pink);
   color: var(--color-white);
   font-weight: 700;
-  box-shadow: var(--shadow-pink);
 }
 
 .sidebar__nav-item--active:hover {

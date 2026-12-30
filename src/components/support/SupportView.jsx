@@ -12,6 +12,13 @@ import WhatsappComposerModal from '@/components/messaging/WhatsappComposerModal'
 import CreateTicketModal from './CreateTicketModal';
 import { useAdmin } from '@/context/AdminContext';
 
+function getStatusSelectClass(status) {
+  const s = String(status || '').toLowerCase();
+  if (s === 'resolved') return 'support-status-select support-status-select--resolved';
+  if (s === 'in progress') return 'support-status-select support-status-select--in-progress';
+  return 'support-status-select support-status-select--open';
+}
+
 export default function SupportView() {
   const { supportTickets, meta, changeSupportStatus, createSupportTicket, showToast } = useAdmin();
   const supportStatuses = meta?.supportStatuses || [];
@@ -137,8 +144,8 @@ export default function SupportView() {
                   <StatusBadge status={t.status} />
                   <select
                     aria-label="Change ticket status"
-                    className="select select--sm"
-                    style={{ width: 130, fontWeight: 700 }}
+                    className={`select select--sm ${getStatusSelectClass(t.status)}`}
+                    style={{ width: 130 }}
                     value={t.status}
                     onChange={(e) => changeSupportStatus(t.id, e.target.value)}
                   >
@@ -219,8 +226,8 @@ export default function SupportView() {
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <select
                         aria-label={`Status for ${t.id}`}
-                        className="select select--sm"
-                        style={{ width: 125, fontWeight: 700 }}
+                        className={`select select--sm ${getStatusSelectClass(t.status)}`}
+                        style={{ width: 130 }}
                         value={t.status}
                         onChange={(e) => changeSupportStatus(t.id, e.target.value)}
                       >
@@ -289,8 +296,8 @@ export default function SupportView() {
                   <StatusBadge status={t.status} />
                   <select
                     aria-label="Change ticket status"
-                    className="select select--sm"
-                    style={{ width: 130, fontWeight: 700 }}
+                    className={`select select--sm ${getStatusSelectClass(t.status)}`}
+                    style={{ width: 130 }}
                     value={t.status}
                     onChange={(e) => changeSupportStatus(t.id, e.target.value)}
                   >

@@ -5,7 +5,7 @@ import './EventDetailView.css';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Star } from 'lucide-react';
+import { RotateCcw, Star } from 'lucide-react';
 import AdminShell from '@/components/layout/AdminShell';
 import { ArticleContent } from '@/components/blog/BlogDetailView';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -672,19 +672,117 @@ export default function EventDetailView({ eventId }) {
           processRefund(refundTarget.id);
           setRefundTarget(null);
         }}
+        eyebrow="Refund Review"
         title="Issue Full Refund?"
         message={
           refundTarget ? (
             <>
-              Refund <strong>{inr(refundTarget.totalAmount)}</strong> to{' '}
-              <strong>{refundTarget.customer}</strong> ({refundTarget.id})? This will mark the
-              payment as <strong>Refunded</strong> and free up {refundTarget.pax} seat(s).
+              Review booking and cancellation details below before refunding{' '}
+              <strong>{inr(refundTarget.totalAmount)}</strong> to{' '}
+              <strong>{refundTarget.customer}</strong>.
+            </>
+          ) : null
+        }
+        details={
+          refundTarget ? (
+            <>
+              <div className="confirm-detail-card">
+                <div className="confirm-detail-card__title">Booking &amp; Customer</div>
+                <div className="confirm-detail-row">
+                  <span>Booking ID</span>
+                  <strong>{refundTarget.id}</strong>
+                </div>
+                {refundTarget.paymentId && (
+                  <div className="confirm-detail-row">
+                    <span>Payment ID</span>
+                    <strong>{refundTarget.paymentId}</strong>
+                  </div>
+                )}
+                <div className="confirm-detail-row">
+                  <span>Customer</span>
+                  <strong>{refundTarget.customer}</strong>
+                </div>
+                {refundTarget.email && (
+                  <div className="confirm-detail-row">
+                    <span>Email</span>
+                    <span>{refundTarget.email}</span>
+                  </div>
+                )}
+                {refundTarget.phone && (
+                  <div className="confirm-detail-row">
+                    <span>Phone</span>
+                    <span>{refundTarget.phone}</span>
+                  </div>
+                )}
+                <div className="confirm-detail-row">
+                  <span>Event</span>
+                  <span>{ev.title}</span>
+                </div>
+                <div className="confirm-detail-row">
+                  <span>Seats to Free</span>
+                  <strong>{refundTarget.pax} pax</strong>
+                </div>
+                <div className="confirm-detail-row">
+                  <span>Booked On</span>
+                  <span>{refundTarget.date || '—'}</span>
+                </div>
+              </div>
+
+              {refundTarget.cancelRequest && (
+                <div className="callout callout--amber" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <strong style={{ color: 'var(--color-white)' }}>
+                    Cancellation Request ({refundTarget.cancelRequest.id || 'Pending'})
+                  </strong>
+                  <span>
+                    <strong>Reason:</strong> {refundTarget.cancelRequest.reason || 'Not specified'}
+                  </span>
+                  {refundTarget.cancelRequest.note && (
+                    <span>
+                      <strong>Note:</strong> {refundTarget.cancelRequest.note}
+                    </span>
+                  )}
+                  {refundTarget.cancelRequest.requestedAt && (
+                    <span style={{ fontSize: 11, opacity: 0.85 }}>
+                      Requested on {refundTarget.cancelRequest.requestedAt}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="confirm-detail-card">
+                <div className="confirm-detail-card__title">Refund Breakdown</div>
+                <div className="confirm-detail-row">
+                  <span>Base Amount ({refundTarget.pax} pax)</span>
+                  <span>{inr(refundTarget.baseAmount)}</span>
+                </div>
+                <div className="confirm-detail-row">
+                  <span>GST (5%)</span>
+                  <span>{inr(refundTarget.gstAmount)}</span>
+                </div>
+                {refundTarget.method && (
+                  <div className="confirm-detail-row">
+                    <span>Payment Method</span>
+                    <span>{refundTarget.method}</span>
+                  </div>
+                )}
+                <div className="confirm-detail-total">
+                  <span>Total Refund</span>
+                  <span className="confirm-detail-total__val">
+                    {inr(refundTarget.totalAmount)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="callout callout--danger">
+                Issuing this refund will mark the payment as <strong>Refunded</strong>, cancel the
+                booking, and immediately release <strong>{refundTarget.pax}</strong> seat(s).
+              </div>
             </>
           ) : null
         }
         confirmLabel="Yes, Issue Refund"
         tone="danger"
-        icon="↩"
+        icon={<RotateCcw size={18} strokeWidth={2.2} />}
       />
 
       <EmailComposerModal

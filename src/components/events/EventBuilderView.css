@@ -44,7 +44,6 @@
 .stepper__btn--active:hover {
   background-color: var(--color-pink);
   color: var(--color-white);
-  box-shadow: var(--shadow-pink);
 }
 
 .stepper-footer {
