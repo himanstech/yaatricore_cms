@@ -5,6 +5,7 @@ import {
   adminAuthApi,
   blogsApi,
   bookingsApi,
+  citiesApi,
   dashboardApi,
   eventsApi,
   faqsApi,
@@ -182,6 +183,7 @@ export function AdminProvider({ children }) {
   const [resetEmail, setResetEmail] = useState('');
 
   const [meta, setMeta] = useState(EMPTY_META);
+  const [cities, setCities] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -213,6 +215,7 @@ export function AdminProvider({ children }) {
     try {
       const results = await Promise.allSettled([
         metaApi.get(),
+        citiesApi.list(true),
         dashboardApi.getOverview(),
         eventsApi.list(),
         bookingsApi.listAdmin(),
@@ -224,13 +227,26 @@ export function AdminProvider({ children }) {
         mediaApi.list(),
       ]);
 
-      const [metaR, dashR, evR, bkR, blR, fqR, tsR, ldR, spR, mdR] = results;
+      const [metaR, ctR, dashR, evR, bkR, blR, fqR, tsR, ldR, spR, mdR] = results;
 
       if (metaR.status === 'fulfilled' && metaR.value?.data) {
         setMeta({ ...EMPTY_META, ...metaR.value.data });
         if (Array.isArray(metaR.value.data.faqTabs)) {
           setFaqTabs((prev) => (prev.length ? prev : metaR.value.data.faqTabs));
         }
+      }
+      if (ctR.status === 'fulfilled' && Array.isArray(ctR.value?.data)) {
+        setCities(ctR.value.data);
+      } else if (metaR.status === 'fulfilled' && Array.isArray(metaR.value?.data?.cities)) {
+        const cMap = metaR.value.data.cityToState || {};
+        setCities(
+          metaR.value.data.cities.map((name) => ({
+            id: name,
+            name,
+            state: cMap[name] || '',
+            active: true,
+          }))
+        );
       }
       if (dashR.status === 'fulfilled' && dashR.value?.data) {
         setDashboard(dashR.value.data);
@@ -479,6 +495,84 @@ export function AdminProvider({ children }) {
   );
 
   // Event Actions
+  const syncMetaCities = useCallback((nextList) => {
+    const active = nextList.filter((c) => c.active !== false);
+    const activeNames = active.map((c) => c.name);
+    const cityToState = {};
+    active.forEach((c) => {
+      cityToState[c.name] = c.state || '';
+    });
+    setMeta((prev) => ({
+      ...prev,
+      cities: activeNames,
+      cityToState: { ...(prev.cityToState || {}), ...cityToState },
+    }));
+  }, []);
+
+  const createCity = useCallback(
+    async (payload) => {
+      try {
+        const res = await citiesApi.create(payload);
+        const created = res?.data;
+        if (created) {
+          setCities((prev) => {
+            const next = [...prev, created];
+            syncMetaCities(next);
+            return next;
+          });
+        }
+        showToast('City Added', `"${payload.name}" is now available in dropdowns.`, 'success');
+        return true;
+      } catch (err) {
+        showToast('Add City Failed', err.message, 'error');
+        return false;
+      }
+    },
+    [showToast, syncMetaCities]
+  );
+
+  const updateCity = useCallback(
+    async (cityId, payload) => {
+      try {
+        const res = await citiesApi.update(cityId, payload);
+        const updated = res?.data;
+        setCities((prev) => {
+          const next = prev.map((c) =>
+            (c.id || c._id) === cityId ? updated || { ...c, ...payload } : c
+          );
+          syncMetaCities(next);
+          return next;
+        });
+        showToast('City Updated', `"${updated?.name || payload.name || 'City'}" updated.`, 'success');
+        return true;
+      } catch (err) {
+        showToast('Update City Failed', err.message, 'error');
+        return false;
+      }
+    },
+    [showToast, syncMetaCities]
+  );
+
+  const deleteCity = useCallback(
+    async (cityId) => {
+      const target = cities.find((c) => (c.id || c._id) === cityId);
+      try {
+        await citiesApi.remove(cityId);
+        setCities((prev) => {
+          const next = prev.filter((c) => (c.id || c._id) !== cityId);
+          syncMetaCities(next);
+          return next;
+        });
+        showToast('City Removed', `"${target?.name || 'City'}" removed from dropdowns.`, 'info');
+        return true;
+      } catch (err) {
+        showToast('Delete City Failed', err.message, 'error');
+        return false;
+      }
+    },
+    [cities, showToast, syncMetaCities]
+  );
+
   const createEvent = useCallback(
     async (eventData) => {
       try {
@@ -937,6 +1031,7 @@ export function AdminProvider({ children }) {
         profile,
         resetEmail,
         meta,
+        cities,
         dashboard,
         events,
         bookings,
@@ -963,6 +1058,9 @@ export function AdminProvider({ children }) {
         uploadImages,
         createEvent,
         updateEvent,
+        createCity,
+        updateCity,
+        deleteCity,
         changeEventStatus,
         toggleEventFeatured,
         deleteEvent,

@@ -117,6 +117,14 @@ export const eventsApi = {
   remove: (id) => apiRequest(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
+export const citiesApi = {
+  list: (all = true) => apiRequest(`/api/cities${buildQuery(all ? { all: 'true' } : {})}`),
+  create: (payload) => apiRequest('/api/cities', { method: 'POST', body: payload }),
+  update: (id, payload) =>
+    apiRequest(`/api/cities/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  remove: (id) => apiRequest(`/api/cities/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
 export const bookingsApi = {
   listAdmin: (params = {}) =>
     apiRequest(`/api/bookings${buildQuery({ limit: 100, status: 'All', ...params })}`),

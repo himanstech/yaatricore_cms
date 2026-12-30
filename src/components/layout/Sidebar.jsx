@@ -12,6 +12,7 @@ import {
   FileText,
   HelpCircle,
   MessageSquareQuote,
+  MapPin,
   CreditCard,
   LifeBuoy,
   Globe,
@@ -54,6 +55,12 @@ export const NAV_ITEMS = [
     label: 'Testimonials',
     icon: MessageSquareQuote,
     match: (p) => p.startsWith('/testimonials'),
+  },
+  {
+    href: '/cities',
+    label: 'Destination Cities',
+    icon: MapPin,
+    match: (p) => p.startsWith('/cities'),
   },
   {
     href: '/payments',

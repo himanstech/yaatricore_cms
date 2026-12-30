@@ -23,20 +23,20 @@ const PER_PAGE = 6;
 const MAX_FEATURED = MAX_FEATURED_LIMIT;
 
 export default function EventsListView() {
-  const { events, bookings, meta, toggleEventFeatured } = useAdmin();
+  const { events, bookings, meta, cities: cityDocs, toggleEventFeatured } = useAdmin();
   const eventStatuses = meta?.eventStatuses || [];
   const categories =
     Array.isArray(meta?.categories) && meta.categories.length
       ? meta.categories
       : Object.keys(meta?.subcategories || {});
   const cities = useMemo(() => {
-    const set = new Set(Array.isArray(meta?.cities) ? meta.cities : []);
-    for (const ev of events) {
-      const c = String(ev.city || ev.departureCity || '').trim();
-      if (c) set.add(c);
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [meta?.cities, events]);
+    const active = Array.isArray(cityDocs) && cityDocs.length
+      ? cityDocs.filter((c) => c.active !== false).map((c) => c.name)
+      : Array.isArray(meta?.cities)
+      ? meta.cities
+      : [];
+    return active;
+  }, [cityDocs, meta?.cities]);
 
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');

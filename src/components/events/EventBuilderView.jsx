@@ -3,6 +3,7 @@
 import './EventBuilderView.css';
 
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AdminShell from '@/components/layout/AdminShell';
 import { ArticleContent } from '@/components/blog/BlogDetailView';
@@ -27,7 +28,12 @@ const MINS = ['00', '15', '30', '45'];
 
 export default function EventBuilderView({ editEventId = null }) {
   const router = useRouter();
-  const { events, meta, createEvent, updateEvent, uploadImage, uploadImages, showToast } = useAdmin();
+  const { events, meta, cities: cityDocs, createEvent, updateEvent, uploadImage, uploadImages, showToast } = useAdmin();
+  const activeCities = (Array.isArray(cityDocs) && cityDocs.length
+    ? cityDocs.filter((c) => c.active !== false).map((c) => c.name)
+    : Array.isArray(meta?.cities)
+    ? meta.cities
+    : []);
   const categoryMap = meta?.subcategories || {};
   const subcategoryHints = meta?.subcategoryTips || {};
   const categoryNames = Array.isArray(meta?.categories) && meta.categories.length
@@ -275,7 +281,18 @@ export default function EventBuilderView({ editEventId = null }) {
       showToast('Title Required', 'Please enter a Title in Step 1.', 'error');
       return;
     }
-    const cleanCity = (draft.departureCity || draft.city || '').trim() || 'Bengaluru';
+    const cleanCity = (draft.city || '').trim();
+    if (!cleanCity) {
+      setStep(1);
+      showToast('Destination City Required', 'Please select a Destination City in Step 1.', 'error');
+      return;
+    }
+    const cleanDepartureCity = (draft.departureCity || draft.venue || '').trim();
+    if (!cleanDepartureCity) {
+      setStep(1);
+      showToast('Departure City / Venue Required', 'Please enter a Departure City / Venue in Step 1.', 'error');
+      return;
+    }
     const cleanDepTime = isSingleDay
       ? draft.startTime || ''
       : draft.departureTime || draft.startTime || '';
@@ -331,7 +348,8 @@ export default function EventBuilderView({ editEventId = null }) {
       title: draft.title.trim(),
       description: (draft.description || '').trim(),
       city: cleanCity,
-      departureCity: cleanCity,
+      departureCity: cleanDepartureCity,
+      venue: isSingleDay ? cleanDepartureCity : draft.venue || '',
       startTime: cleanDepTime,
       departureTime: isSingleDay ? '' : cleanDepTime,
       durationDays,
@@ -484,13 +502,36 @@ export default function EventBuilderView({ editEventId = null }) {
             {isSingleDay ? (
               <>
                 <div className="field" style={{ gridColumn: '1 / -1' }}>
-                  <label className="field__label">City / Venue *</label>
+                  <label className="field__label">
+                    Destination City *{' '}
+                    <Link href="/cities" className="field__hint text-link" style={{ marginLeft: 4 }}>
+                      (+ Manage Cities)
+                    </Link>
+                  </label>
+                  <select
+                    className="select"
+                    value={draft.city || ''}
+                    onChange={(e) => update({ city: e.target.value })}
+                  >
+                    <option value="">Select destination city...</option>
+                    {activeCities.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                    {draft.city && !activeCities.some((c) => c.toLowerCase() === String(draft.city).toLowerCase()) && (
+                      <option value={draft.city}>{draft.city} (inactive)</option>
+                    )}
+                  </select>
+                </div>
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <label className="field__label">Departure City / Venue *</label>
                   <input
                     type="text"
                     className="input"
-                    value={draft.city}
-                    onChange={(e) => update({ city: e.target.value, departureCity: e.target.value })}
-                    placeholder="e.g. Indiranagar, Bengaluru"
+                    value={draft.departureCity || draft.venue || ''}
+                    onChange={(e) => update({ departureCity: e.target.value, venue: e.target.value })}
+                    placeholder="e.g. Indiranagar, Bengaluru / Bandra West"
                   />
                 </div>
                 <div className="field">
@@ -587,14 +628,38 @@ export default function EventBuilderView({ editEventId = null }) {
               </>
             ) : (
               <>
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <label className="field__label">
+                    Destination City *{' '}
+                    <Link href="/cities" className="field__hint text-link" style={{ marginLeft: 4 }}>
+                      (+ Manage Cities)
+                    </Link>
+                  </label>
+                  <select
+                    className="select"
+                    value={draft.city || ''}
+                    onChange={(e) => update({ city: e.target.value })}
+                  >
+                    <option value="">Select destination city...</option>
+                    {activeCities.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                    {draft.city &&
+                      !activeCities.some((c) => c.toLowerCase() === String(draft.city).toLowerCase()) && (
+                        <option value={draft.city}>{draft.city} (inactive)</option>
+                      )}
+                  </select>
+                </div>
                 <div className="field">
-                  <label className="field__label">Departure City *</label>
+                  <label className="field__label">Departure City / Venue *</label>
                   <input
                     type="text"
                     className="input"
-                    value={draft.departureCity || draft.city || ''}
-                    onChange={(e) => update({ city: e.target.value, departureCity: e.target.value })}
-                    placeholder="e.g. Delhi / Guwahati"
+                    value={draft.departureCity || ''}
+                    onChange={(e) => update({ departureCity: e.target.value })}
+                    placeholder="e.g. RK Ashram, Delhi / Guwahati"
                   />
                 </div>
                 <div className="field">
