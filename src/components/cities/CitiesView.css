@@ -48,9 +48,68 @@
   flex-shrink: 0;
 }
 
+.cities-cat-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cities-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-dark);
+  color: var(--color-slate-300);
+  white-space: nowrap;
+}
+
+.cities-cat-chip strong {
+  font-weight: 800;
+}
+
+.cities-cat-chip--trips {
+  background-color: var(--color-emerald-tint);
+  border-color: var(--color-emerald-border);
+  color: var(--color-emerald-soft);
+}
+
+.cities-cat-chip--exp {
+  background-color: var(--color-blue-tint);
+  border-color: var(--color-blue-border);
+  color: var(--color-blue-soft);
+}
+
+.cities-cat-chip--things {
+  background-color: var(--color-pink-tint);
+  border-color: var(--color-pink-border);
+  color: var(--color-pink-soft);
+}
+
+.cities-cat-chip--zero {
+  background-color: rgba(148, 163, 184, 0.06);
+  border-color: var(--color-border);
+  color: var(--color-slate-500);
+}
+
 .cities-row__delete:hover {
   border-color: var(--color-rose-border);
   color: var(--color-rose-soft);
+}
+
+.cities-row__delete--blocked {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cities-row__delete--blocked:hover {
+  border-color: var(--color-border);
+  color: var(--color-slate-400);
 }
 
 .cities-toggle-row {

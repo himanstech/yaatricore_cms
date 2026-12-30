@@ -10,7 +10,11 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useAdmin } from '@/context/AdminContext';
 
 export default function CitiesView() {
-  const { cities, events, createCity, updateCity, deleteCity } = useAdmin();
+  const { cities, events, meta, createCity, updateCity, deleteCity, showToast } = useAdmin();
+  const categories =
+    Array.isArray(meta?.categories) && meta.categories.length
+      ? meta.categories
+      : Object.keys(meta?.subcategories || {});
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -18,11 +22,25 @@ export default function CitiesView() {
   const [form, setForm] = useState({ name: '', state: '', active: true });
   const [saving, setSaving] = useState(false);
 
-  const eventCounts = useMemo(() => {
+  const eventStats = useMemo(() => {
     const map = {};
+    const ensure = (key) => {
+      if (!map[key]) map[key] = { total: 0, active: 0, byCategory: {} };
+      return map[key];
+    };
     for (const ev of events) {
-      const c = String(ev.city || ev.departureCity || '').trim().toLowerCase();
-      if (c) map[c] = (map[c] || 0) + 1;
+      const primary = String(ev.city || ev.departureCity || '').trim().toLowerCase();
+      const dep = String(ev.departureCity || '').trim().toLowerCase();
+      if (primary) {
+        const s = ensure(primary);
+        s.total += 1;
+        if (ev.status === 'Live' || ev.status === 'Sold Out') s.active += 1;
+        const cat = ev.category || 'Other';
+        s.byCategory[cat] = (s.byCategory[cat] || 0) + 1;
+      }
+      if (dep && dep !== primary && (ev.status === 'Live' || ev.status === 'Sold Out')) {
+        ensure(dep).active += 1;
+      }
     }
     return map;
   }, [events]);
@@ -115,7 +133,13 @@ export default function CitiesView() {
 
         <div className="card__divider-list">
           {filtered.map((city) => {
-            const count = eventCounts[String(city.name || '').trim().toLowerCase()] || 0;
+            const stats = eventStats[String(city.name || '').trim().toLowerCase()] || {
+              total: 0,
+              active: 0,
+              byCategory: {},
+            };
+            const count = stats.total;
+            const activeEventCount = stats.active;
             const isActive = city.active !== false;
             return (
               <div key={city.id || city._id || city.name} className="list-row">
@@ -133,6 +157,27 @@ export default function CitiesView() {
                     <div className="list-row__meta">
                       {city.state || 'No state set'} · <strong>{count}</strong>{' '}
                       {count === 1 ? 'event' : 'events'}
+                    </div>
+                    <div className="cities-cat-counts">
+                      {categories.map((cat) => {
+                        const catCount = stats.byCategory[cat] || 0;
+                        const toneClass =
+                          cat === 'Group Trips'
+                            ? 'cities-cat-chip--trips'
+                            : cat === 'Group Experiences'
+                            ? 'cities-cat-chip--exp'
+                            : 'cities-cat-chip--things';
+                        return (
+                          <span
+                            key={cat}
+                            className={`cities-cat-chip ${toneClass} ${
+                              catCount === 0 ? 'cities-cat-chip--zero' : ''
+                            }`}
+                          >
+                            {cat}: <strong>{catCount}</strong>
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -156,10 +201,34 @@ export default function CitiesView() {
                   </button>
                   <button
                     type="button"
-                    className="btn-icon cities-row__delete"
-                    onClick={() => setDeleteTarget(city)}
-                    aria-label={`Delete ${city.name}`}
-                    title="Delete city"
+                    className={`btn-icon cities-row__delete ${
+                      activeEventCount > 0 ? 'cities-row__delete--blocked' : ''
+                    }`}
+                    onClick={() => {
+                      if (activeEventCount > 0) {
+                        showToast(
+                          'Cannot Delete City',
+                          `"${city.name}" has ${activeEventCount} active event${
+                            activeEventCount === 1 ? '' : 's'
+                          } running. Close or reassign them first.`,
+                          'warning'
+                        );
+                        return;
+                      }
+                      setDeleteTarget(city);
+                    }}
+                    aria-label={
+                      activeEventCount > 0
+                        ? `Cannot delete ${city.name} (${activeEventCount} active events)`
+                        : `Delete ${city.name}`
+                    }
+                    title={
+                      activeEventCount > 0
+                        ? `Cannot delete — ${activeEventCount} active event${
+                            activeEventCount === 1 ? '' : 's'
+                          } running`
+                        : 'Delete city'
+                    }
                   >
                     <Trash2 size={14} />
                   </button>

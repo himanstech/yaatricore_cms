@@ -556,6 +556,23 @@ export function AdminProvider({ children }) {
   const deleteCity = useCallback(
     async (cityId) => {
       const target = cities.find((c) => (c.id || c._id) === cityId);
+      if (target) {
+        const normName = String(target.name || '').trim().toLowerCase();
+        const activeCount = events.filter((ev) => {
+          if (!['Live', 'Sold Out'].includes(ev.status)) return false;
+          const evCity = String(ev.city || '').trim().toLowerCase();
+          const evDep = String(ev.departureCity || '').trim().toLowerCase();
+          return evCity === normName || evDep === normName;
+        }).length;
+        if (activeCount > 0) {
+          showToast(
+            'Cannot Delete City',
+            `"${target.name}" has ${activeCount} active event${activeCount === 1 ? '' : 's'} running. Close or reassign them first.`,
+            'warning'
+          );
+          return false;
+        }
+      }
       try {
         await citiesApi.remove(cityId);
         setCities((prev) => {
@@ -570,7 +587,7 @@ export function AdminProvider({ children }) {
         return false;
       }
     },
-    [cities, showToast, syncMetaCities]
+    [cities, events, showToast, syncMetaCities]
   );
 
   const createEvent = useCallback(
