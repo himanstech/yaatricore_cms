@@ -7,10 +7,11 @@ import { MapPin, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import AdminShell from '@/components/layout/AdminShell';
 import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import { PageSkeleton } from '@/components/ui/MuiLoaders';
 import { useAdmin } from '@/context/AdminContext';
 
 export default function CitiesView() {
-  const { cities, events, meta, createCity, updateCity, deleteCity, showToast } = useAdmin();
+  const { cities, events, meta, createCity, updateCity, deleteCity, showToast, isLoadingData } = useAdmin();
   const categories =
     Array.isArray(meta?.categories) && meta.categories.length
       ? meta.categories
@@ -90,6 +91,17 @@ export default function CitiesView() {
   };
 
   const activeCount = cities.filter((c) => c.active !== false).length;
+
+  if (isLoadingData && cities.length === 0) {
+    return (
+      <AdminShell
+        title="Destination Cities"
+        subtitle="Manage active cities shown in event creation and website dropdowns"
+      >
+        <PageSkeleton variant="list" rows={5} />
+      </AdminShell>
+    );
+  }
 
   return (
     <AdminShell

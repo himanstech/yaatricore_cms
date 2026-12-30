@@ -8,6 +8,7 @@ import MobileDrawer from './MobileDrawer';
 import Topbar from './Topbar';
 import ToastContainer from '@/components/ui/ToastContainer';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import { AppLoader, TopProgressLoader } from '@/components/ui/MuiLoaders';
 import LoginScreen from '@/components/auth/LoginScreen';
 import ForgotPasswordModal from '@/components/auth/ForgotPasswordModal';
 import ChangePasswordModal from '@/components/auth/ChangePasswordModal';
@@ -22,7 +23,7 @@ export default function AdminShell({
   containerSize = 'default',
   children,
 }) {
-  const { authReady, isAuthenticated, activeModal, setActiveModal, logout } = useAdmin();
+  const { authReady, isAuthenticated, isLoadingData, activeModal, setActiveModal, logout } = useAdmin();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const containerClass =
@@ -33,13 +34,7 @@ export default function AdminShell({
       : 'page-container';
 
   if (!authReady) {
-    return (
-      <div className="login-screen">
-        <div className="card card--padded" style={{ textAlign: 'center', fontSize: 13 }}>
-          Loading YatraCore Admin Console...
-        </div>
-      </div>
-    );
+    return <AppLoader />;
   }
 
   if (!isAuthenticated) {
@@ -68,6 +63,7 @@ export default function AdminShell({
             onOpenMenu={() => setDrawerOpen(true)}
           />
         )}
+        {isLoadingData && <TopProgressLoader />}
         <main className="page-content">
           <div className={`${containerClass} fade-in`}>{children}</div>
         </main>

@@ -9,6 +9,7 @@ import AdminShell from '@/components/layout/AdminShell';
 import StatusBadge from '@/components/ui/StatusBadge';
 import ViewToggle from '@/components/ui/ViewToggle';
 import Pagination from '@/components/ui/Pagination';
+import { PageSkeleton } from '@/components/ui/MuiLoaders';
 import { useAdmin } from '@/context/AdminContext';
 import {
   fmtDateRange,
@@ -23,7 +24,7 @@ const PER_PAGE = 6;
 const MAX_FEATURED = MAX_FEATURED_LIMIT;
 
 export default function EventsListView() {
-  const { events, bookings, meta, cities: cityDocs, toggleEventFeatured } = useAdmin();
+  const { events, bookings, meta, cities: cityDocs, toggleEventFeatured, isLoadingData } = useAdmin();
   const eventStatuses = meta?.eventStatuses || [];
   const categories =
     Array.isArray(meta?.categories) && meta.categories.length
@@ -121,6 +122,22 @@ export default function EventsListView() {
       : cityFilter === 'All'
       ? categoryFilter
       : `${categoryFilter} · ${cityFilter}`;
+
+  if (isLoadingData && events.length === 0) {
+    return (
+      <AdminShell
+        title="Events List"
+        subtitle="Manage events, featured picks, status, edits, and deletions"
+        actions={
+          <Link href="/events/create" className="btn btn--primary">
+            + Create Event
+          </Link>
+        }
+      >
+        <PageSkeleton variant="list" rows={6} />
+      </AdminShell>
+    );
+  }
 
   return (
     <AdminShell

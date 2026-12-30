@@ -7,11 +7,12 @@ import { ClipboardList, FileText, LifeBuoy, AlertTriangle } from 'lucide-react';
 import AdminShell from '@/components/layout/AdminShell';
 import KpiCard from '@/components/ui/KpiCard';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { PageSkeleton } from '@/components/ui/MuiLoaders';
 import { useAdmin } from '@/context/AdminContext';
 import { fmtDateRange, fmtTimeAMPM, inr, isSingleDayCategory } from '@/utils/formatters';
 
 export default function DashboardView() {
-  const { events, bookings, leads, blogs, supportTickets } = useAdmin();
+  const { events, bookings, leads, blogs, supportTickets, isLoadingData } = useAdmin();
 
   const totalEvents = events.length;
   const liveEvents = events.filter((e) => e.status === 'Live').length;
@@ -39,6 +40,10 @@ export default function DashboardView() {
         </Link>
       }
     >
+      {isLoadingData && events.length === 0 ? (
+        <PageSkeleton variant="dashboard" />
+      ) : (
+        <>
       <div className="kpi-grid">
         <KpiCard
           label="Total Events"
@@ -183,6 +188,8 @@ export default function DashboardView() {
           )}
         </div>
       </section>
+        </>
+      )}
     </AdminShell>
   );
 }

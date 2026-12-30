@@ -7,6 +7,7 @@ import { Search } from 'lucide-react';
 import AdminShell from '@/components/layout/AdminShell';
 import StatusBadge, { SupportTypeBadge } from '@/components/ui/StatusBadge';
 import ViewToggle from '@/components/ui/ViewToggle';
+import { PageSkeleton } from '@/components/ui/MuiLoaders';
 import EmailComposerModal from '@/components/messaging/EmailComposerModal';
 import WhatsappComposerModal from '@/components/messaging/WhatsappComposerModal';
 import CreateTicketModal from './CreateTicketModal';
@@ -20,7 +21,7 @@ function getStatusSelectClass(status) {
 }
 
 export default function SupportView() {
-  const { supportTickets, meta, changeSupportStatus, createSupportTicket, showToast } = useAdmin();
+  const { supportTickets, meta, changeSupportStatus, createSupportTicket, showToast, isLoadingData } = useAdmin();
   const supportStatuses = meta?.supportStatuses || [];
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -43,6 +44,17 @@ export default function SupportView() {
       return matchType && matchStatus && matchSearch;
     });
   }, [supportTickets, search, typeFilter, statusFilter]);
+
+  if (isLoadingData && supportTickets.length === 0) {
+    return (
+      <AdminShell
+        title="Help & Support"
+        subtitle="Manage raised complaints and customer suggestions"
+      >
+        <PageSkeleton variant="table" rows={5} />
+      </AdminShell>
+    );
+  }
 
   return (
     <AdminShell
