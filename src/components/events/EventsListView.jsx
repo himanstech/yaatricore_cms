@@ -14,11 +14,13 @@ import {
   fmtDateRange,
   fmtTimeAMPM,
   getEventDurationLabel,
+  getFeaturedScopeCount,
   isSingleDayCategory,
+  MAX_FEATURED_LIMIT,
 } from '@/utils/formatters';
 
 const PER_PAGE = 6;
-const MAX_FEATURED = 8;
+const MAX_FEATURED = MAX_FEATURED_LIMIT;
 
 export default function EventsListView() {
   const { events, bookings, meta, toggleEventFeatured } = useAdmin();
@@ -27,35 +29,48 @@ export default function EventsListView() {
     Array.isArray(meta?.categories) && meta.categories.length
       ? meta.categories
       : Object.keys(meta?.subcategories || {});
+  const cities = useMemo(() => {
+    const set = new Set(Array.isArray(meta?.cities) ? meta.cities : []);
+    for (const ev of events) {
+      const c = String(ev.city || ev.departureCity || '').trim();
+      if (c) set.add(c);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [meta?.cities, events]);
+
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [cityFilter, setCityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [view, setView] = useState('list');
   const [page, setPage] = useState(1);
 
-  const featuredCountByCategory = useMemo(() => {
-    const counts = {};
-    for (const ev of events) {
-      if (ev.featured) {
-        counts[ev.category] = (counts[ev.category] || 0) + 1;
-      }
-    }
-    return counts;
-  }, [events]);
+  const isCityScopedFilter =
+    categoryFilter !== 'All' && isSingleDayCategory(categoryFilter);
+
+  const getEventFeaturedCount = (ev) =>
+    getFeaturedScopeCount(events, ev.category, ev.city || ev.departureCity);
+
+  const getEventScopeLabel = (ev) =>
+    isSingleDayCategory(ev.category)
+      ? `${ev.category} · ${ev.city || ev.departureCity}`
+      : ev.category;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return events.filter((ev) => {
+      const evCity = String(ev.city || ev.departureCity || '').trim().toLowerCase();
       const matchCategory = categoryFilter === 'All' || ev.category === categoryFilter;
+      const matchCity = cityFilter === 'All' || evCity === cityFilter.toLowerCase();
       const matchStatus = statusFilter === 'All' || ev.status === statusFilter;
       const matchFeatured = !featuredOnly || Boolean(ev.featured);
       const matchSearch =
         !q ||
         `${ev.title} ${ev.category} ${ev.subcategory || ''} ${ev.city}`.toLowerCase().includes(q);
-      return matchCategory && matchStatus && matchFeatured && matchSearch;
+      return matchCategory && matchCity && matchStatus && matchFeatured && matchSearch;
     });
-  }, [events, search, categoryFilter, statusFilter, featuredOnly]);
+  }, [events, search, categoryFilter, cityFilter, statusFilter, featuredOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -81,10 +96,31 @@ export default function EventsListView() {
       )
       .reduce((s, b) => s + b.pax, 0);
 
+  const showScopedCounter =
+    categoryFilter !== 'All' && (!isCityScopedFilter || cityFilter !== 'All');
+
   const selectedFeaturedCount =
     categoryFilter === 'All'
-      ? events.filter((e) => e.featured).length
-      : featuredCountByCategory[categoryFilter] || 0;
+      ? events.filter(
+          (e) =>
+            e.featured &&
+            (cityFilter === 'All' ||
+              String(e.city || e.departureCity || '').trim().toLowerCase() === cityFilter.toLowerCase())
+        ).length
+      : getFeaturedScopeCount(
+          events,
+          categoryFilter,
+          cityFilter === 'All' ? '' : cityFilter
+        );
+
+  const scopeTitle =
+    categoryFilter === 'All'
+      ? cityFilter === 'All'
+        ? 'All Events'
+        : `All Events · ${cityFilter}`
+      : cityFilter === 'All'
+      ? categoryFilter
+      : `${categoryFilter} · ${cityFilter}`;
 
   return (
     <AdminShell
@@ -123,7 +159,23 @@ export default function EventsListView() {
             <option value="All">All Categories</option>
             {categories.map((cat) => (
               <option key={cat} value={cat}>
-                {cat} ({featuredCountByCategory[cat] || 0}/{MAX_FEATURED})
+                {cat}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by location"
+            className="select toolbar__select"
+            value={cityFilter}
+            onChange={(e) => {
+              setCityFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="All">All Locations</option>
+            {cities.map((city) => (
+              <option key={city} value={city}>
+                {city}
               </option>
             ))}
           </select>
@@ -174,15 +226,17 @@ export default function EventsListView() {
           <div className="card__header">
             <div>
               <h2 className="card__title">
-                {categoryFilter === 'All' ? 'All Events' : categoryFilter} ({filtered.length})
+                {scopeTitle} ({filtered.length})
               </h2>
               <p className="card__subtitle">
-                {categoryFilter === 'All'
-                  ? `Mark up to ${MAX_FEATURED} featured events per category to show on the home page`
-                  : `Featured in ${categoryFilter}: ${selectedFeaturedCount}/${MAX_FEATURED} (only featured show on Home)`}
+                {showScopedCounter
+                  ? `Featured in ${scopeTitle}: ${selectedFeaturedCount}/${MAX_FEATURED} (only featured show on Home)`
+                  : isCityScopedFilter
+                  ? `Select a location to manage up to ${MAX_FEATURED} featured events per city (${selectedFeaturedCount} featured across all cities)`
+                  : `Up to ${MAX_FEATURED} featured events per city for Group Experiences / Things to Do, and ${MAX_FEATURED} total for Group Trips`}
               </p>
             </div>
-            {categoryFilter !== 'All' && (
+            {showScopedCounter && (
               <span
                 className={`featured-counter-pill ${
                   selectedFeaturedCount >= MAX_FEATURED ? 'featured-counter-pill--full' : ''
@@ -195,8 +249,9 @@ export default function EventsListView() {
           </div>
           <div className="card__divider-list">
             {listItems.map((ev) => {
-              const catCount = featuredCountByCategory[ev.category] || 0;
-              const atCap = !ev.featured && catCount >= MAX_FEATURED;
+              const scopeCount = getEventFeaturedCount(ev);
+              const scopeLabel = getEventScopeLabel(ev);
+              const atCap = !ev.featured && scopeCount >= MAX_FEATURED;
               return (
                 <div key={ev.id} className="list-row">
                   <div className="list-row__main">
@@ -230,10 +285,10 @@ export default function EventsListView() {
                       onClick={() => toggleEventFeatured(ev.id, !ev.featured)}
                       title={
                         ev.featured
-                          ? `Remove from featured (${catCount}/${MAX_FEATURED} in ${ev.category})`
+                          ? `Remove from featured (${scopeCount}/${MAX_FEATURED} in ${scopeLabel})`
                           : atCap
-                          ? `Limit reached (${MAX_FEATURED}/${MAX_FEATURED} in ${ev.category})`
-                          : `Mark as featured (${catCount}/${MAX_FEATURED} in ${ev.category})`
+                          ? `Limit reached (${MAX_FEATURED}/${MAX_FEATURED} in ${scopeLabel})`
+                          : `Mark as featured (${scopeCount}/${MAX_FEATURED} in ${scopeLabel})`
                       }
                       aria-label={ev.featured ? `Unfeature ${ev.title}` : `Feature ${ev.title}`}
                     >
@@ -264,18 +319,31 @@ export default function EventsListView() {
             <div>
               <h2 className="card__title">Events Calendar ({filtered.length})</h2>
               <p className="card__subtitle">
-                {categoryFilter === 'All'
-                  ? `Mark up to ${MAX_FEATURED} featured events per category to show on the home page`
-                  : `Featured in ${categoryFilter}: ${selectedFeaturedCount}/${MAX_FEATURED} (only featured show on Home)`}
+                {showScopedCounter
+                  ? `Featured in ${scopeTitle}: ${selectedFeaturedCount}/${MAX_FEATURED} (only featured show on Home)`
+                  : isCityScopedFilter
+                  ? `Select a location to manage up to ${MAX_FEATURED} featured events per city (${selectedFeaturedCount} featured across all cities)`
+                  : `Up to ${MAX_FEATURED} featured events per city for Group Experiences / Things to Do, and ${MAX_FEATURED} total for Group Trips`}
               </p>
             </div>
+            {showScopedCounter && (
+              <span
+                className={`featured-counter-pill ${
+                  selectedFeaturedCount >= MAX_FEATURED ? 'featured-counter-pill--full' : ''
+                }`}
+              >
+                <Star size={12} fill="currentColor" />
+                {selectedFeaturedCount} / {MAX_FEATURED} Featured
+              </span>
+            )}
           </div>
           <div style={{ padding: 20 }}>
             {calendarItems.length > 0 ? (
               <div className="grid-3-cards">
                 {calendarItems.map((ev) => {
-                  const catCount = featuredCountByCategory[ev.category] || 0;
-                  const atCap = !ev.featured && catCount >= MAX_FEATURED;
+                  const scopeCount = getEventFeaturedCount(ev);
+                  const scopeLabel = getEventScopeLabel(ev);
+                  const atCap = !ev.featured && scopeCount >= MAX_FEATURED;
                   return (
                     <div key={ev.id} className="calendar-card">
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -303,10 +371,10 @@ export default function EventsListView() {
                           onClick={() => toggleEventFeatured(ev.id, !ev.featured)}
                           title={
                             ev.featured
-                              ? `Remove from featured (${catCount}/${MAX_FEATURED})`
+                              ? `Remove from featured (${scopeCount}/${MAX_FEATURED} in ${scopeLabel})`
                               : atCap
-                              ? `Limit reached (${MAX_FEATURED}/${MAX_FEATURED})`
-                              : `Mark as featured (${catCount}/${MAX_FEATURED})`
+                              ? `Limit reached (${MAX_FEATURED}/${MAX_FEATURED} in ${scopeLabel})`
+                              : `Mark as featured (${scopeCount}/${MAX_FEATURED} in ${scopeLabel})`
                           }
                           aria-label={ev.featured ? `Unfeature ${ev.title}` : `Feature ${ev.title}`}
                         >

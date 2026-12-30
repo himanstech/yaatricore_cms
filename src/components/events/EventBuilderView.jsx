@@ -13,8 +13,10 @@ import {
   defaultEventDraft,
   formatDaysNights,
   formatHoursMinutes,
+  getFeaturedScopeCount,
   inr,
   isSingleDayCategory,
+  MAX_FEATURED_LIMIT,
   parseDaysNights,
   parseHoursMinutes,
 } from '@/utils/formatters';
@@ -105,10 +107,18 @@ export default function EventBuilderView({ editEventId = null }) {
   const isEdit = Boolean(existing);
   const isSingleDay = isSingleDayCategory(draft.category);
   const hint = subcategoryHints[draft.subcategory] || 'Add helpful details for guests.';
-  const featuredCountInCategory = events.filter(
-    (e) => e.category === draft.category && e.featured && (!existing || e.id !== existing.id)
-  ).length;
-  const featuredLimitReached = !draft.featured && featuredCountInCategory >= 8;
+  const featuredScopeCity = isSingleDay ? (draft.city || draft.departureCity || '').trim() : '';
+  const featuredScopeLabel =
+    isSingleDay && featuredScopeCity
+      ? `${draft.category} · ${featuredScopeCity}`
+      : draft.category;
+  const featuredCountInCategory = getFeaturedScopeCount(
+    events,
+    draft.category,
+    featuredScopeCity,
+    existing?.id || null
+  );
+  const featuredLimitReached = !draft.featured && featuredCountInCategory >= MAX_FEATURED_LIMIT;
 
   const steps = [
     '1. Basic Info',
@@ -685,12 +695,14 @@ export default function EventBuilderView({ editEventId = null }) {
             <div className="featured-toggle-card" style={{ gridColumn: '1 / -1' }}>
               <div>
                 <div className="featured-toggle-card__title">
-                  Feature on Home Page ({featuredCountInCategory + (draft.featured ? 1 : 0)} / 8 in {draft.category})
+                  Feature on Home Page ({featuredCountInCategory + (draft.featured ? 1 : 0)} / {MAX_FEATURED_LIMIT} in {featuredScopeLabel})
                 </div>
                 <div className="featured-toggle-card__sub">
                   {featuredLimitReached
-                    ? `Maximum 8 featured events reached in ${draft.category}. Unfeature one first.`
-                    : 'Only featured events appear in the category section on the website home page.'}
+                    ? `Maximum ${MAX_FEATURED_LIMIT} featured events reached in ${featuredScopeLabel}. Unfeature one first.`
+                    : isSingleDay
+                    ? 'Limit applies per category and location. Only featured events show on Home.'
+                    : 'Only featured events appear in the Group Trips section on the website home page.'}
                 </div>
               </div>
               <label className={`featured-switch ${featuredLimitReached ? 'featured-switch--disabled' : ''}`}>

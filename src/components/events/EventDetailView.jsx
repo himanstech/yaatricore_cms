@@ -20,8 +20,10 @@ import {
   fmtDateRange,
   fmtTimeAMPM,
   getEventDurationLabel,
+  getFeaturedScopeCount,
   inr,
   isSingleDayCategory,
+  MAX_FEATURED_LIMIT,
 } from '@/utils/formatters';
 
 export default function EventDetailView({ eventId }) {
@@ -176,12 +178,16 @@ export default function EventDetailView({ eventId }) {
             type="button"
             className={`btn ${ev.featured ? 'featured-detail-btn--active' : 'btn--secondary'}`}
             onClick={() => toggleEventFeatured(ev.id, !ev.featured)}
-            title="Maximum 8 events can be featured per category"
+            title={
+              isSingleDayCategory(ev.category)
+                ? `Maximum ${MAX_FEATURED_LIMIT} featured events in ${ev.category} · ${ev.city}`
+                : `Maximum ${MAX_FEATURED_LIMIT} featured events in ${ev.category}`
+            }
           >
             <Star size={14} fill={ev.featured ? 'currentColor' : 'none'} />
             <span>
               {ev.featured ? 'Featured' : 'Mark Featured'} (
-              {events.filter((e) => e.category === ev.category && e.featured).length}/8)
+              {getFeaturedScopeCount(events, ev.category, ev.city || ev.departureCity)}/{MAX_FEATURED_LIMIT})
             </span>
           </button>
           <label className="status-pill-select">

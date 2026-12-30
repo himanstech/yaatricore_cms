@@ -7,6 +7,22 @@ export const calcTotal = (base) => Number(base || 0) + calcGst(base);
 export const isSingleDayCategory = (cat) =>
   cat === 'Group Experiences' || cat === 'Things to Do';
 
+export const MAX_FEATURED_LIMIT = 8;
+
+export function getFeaturedScopeCount(events, category, city, excludeId = null) {
+  const cityScoped = isSingleDayCategory(category);
+  const normCity = String(city || '').trim().toLowerCase();
+  return (events || []).filter((e) => {
+    if (!e?.featured) return false;
+    if (excludeId && e.id === excludeId) return false;
+    if (e.category !== category) return false;
+    if (cityScoped && normCity) {
+      return String(e.city || e.departureCity || '').trim().toLowerCase() === normCity;
+    }
+    return true;
+  }).length;
+}
+
 export function slugify(str) {
   return String(str || '')
     .toLowerCase()

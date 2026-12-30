@@ -16,7 +16,12 @@ import {
   supportApi,
   testimonialsApi,
 } from '@/lib/api';
-import { slugify } from '@/utils/formatters';
+import {
+  getFeaturedScopeCount,
+  isSingleDayCategory,
+  MAX_FEATURED_LIMIT,
+  slugify,
+} from '@/utils/formatters';
 
 const AdminContext = createContext(null);
 
@@ -520,13 +525,21 @@ export function AdminProvider({ children }) {
       if (target.featured === desired) return true;
 
       if (desired) {
-        const featuredInCat = events.filter(
-          (e) => e.category === target.category && e.featured && e.id !== target.id
-        ).length;
-        if (featuredInCat >= 8) {
+        const targetCity = target.city || target.departureCity || '';
+        const cityScoped = isSingleDayCategory(target.category) && Boolean(targetCity.trim());
+        const featuredInScope = getFeaturedScopeCount(
+          events,
+          target.category,
+          targetCity,
+          target.id
+        );
+        if (featuredInScope >= MAX_FEATURED_LIMIT) {
+          const scopeLabel = cityScoped
+            ? `${target.category} (${targetCity})`
+            : target.category;
           showToast(
             'Featured Limit Reached',
-            `Maximum 8 events can be featured in ${target.category}. Unfeature one first.`,
+            `Maximum ${MAX_FEATURED_LIMIT} events can be featured in ${scopeLabel}. Unfeature one first.`,
             'warning'
           );
           return false;
