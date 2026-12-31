@@ -9,7 +9,7 @@ import KpiCard from '@/components/ui/KpiCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { PageSkeleton } from '@/components/ui/MuiLoaders';
 import { useAdmin } from '@/context/AdminContext';
-import { fmtDateRange, fmtTimeAMPM, inr, isSingleDayCategory } from '@/utils/formatters';
+import { fmtDateRange, fmtTimeAMPM, getCategoryLabel, inr, isSingleDayCategory } from '@/utils/formatters';
 
 export default function DashboardView() {
   const { events, bookings, leads, blogs, supportTickets, isLoadingData } = useAdmin();
@@ -165,7 +165,7 @@ export default function DashboardView() {
                     <StatusBadge status={ev.status} />
                   </div>
                   <div className="list-row__meta">
-                    {ev.category}
+                    {getCategoryLabel(ev.category)}
                     {ev.subcategory ? ` · ${ev.subcategory}` : ''} · {ev.city} ·{' '}
                     {fmtDateRange(ev.startDate, ev.endDate)}
                     {isSingleDayCategory(ev.category) && ev.startTime

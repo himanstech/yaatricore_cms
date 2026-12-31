@@ -7,6 +7,16 @@ export const calcTotal = (base) => Number(base || 0) + calcGst(base);
 export const isSingleDayCategory = (cat) =>
   cat === 'Group Experiences' || cat === 'Things to Do';
 
+const CATEGORY_LABELS = {
+  'Group Trips': 'Trips',
+  'Group Experiences': 'Experiences',
+  'Things to Do': 'Activities',
+};
+
+export function getCategoryLabel(cat) {
+  return CATEGORY_LABELS[cat] || cat || '';
+}
+
 export const MAX_FEATURED_LIMIT = 8;
 
 export function getFeaturedScopeCount(events, category, city, excludeId = null) {

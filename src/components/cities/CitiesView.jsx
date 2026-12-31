@@ -9,6 +9,7 @@ import Modal from '@/components/ui/Modal';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { PageSkeleton } from '@/components/ui/MuiLoaders';
 import { useAdmin } from '@/context/AdminContext';
+import { getCategoryLabel } from '@/utils/formatters';
 
 export default function CitiesView() {
   const { cities, events, meta, createCity, updateCity, deleteCity, showToast, isLoadingData } = useAdmin();
@@ -186,7 +187,7 @@ export default function CitiesView() {
                               catCount === 0 ? 'cities-cat-chip--zero' : ''
                             }`}
                           >
-                            {cat}: <strong>{catCount}</strong>
+                            {getCategoryLabel(cat)}: <strong>{catCount}</strong>
                           </span>
                         );
                       })}

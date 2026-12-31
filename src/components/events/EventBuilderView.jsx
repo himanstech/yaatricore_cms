@@ -14,6 +14,7 @@ import {
   defaultEventDraft,
   formatDaysNights,
   formatHoursMinutes,
+  getCategoryLabel,
   getFeaturedScopeCount,
   inr,
   isSingleDayCategory,
@@ -121,8 +122,8 @@ export default function EventBuilderView({ editEventId = null }) {
   const featuredScopeCity = isSingleDay ? (draft.city || draft.departureCity || '').trim() : '';
   const featuredScopeLabel =
     isSingleDay && featuredScopeCity
-      ? `${draft.category} · ${featuredScopeCity}`
-      : draft.category;
+      ? `${getCategoryLabel(draft.category)} · ${featuredScopeCity}`
+      : getCategoryLabel(draft.category);
   const featuredCountInCategory = getFeaturedScopeCount(
     events,
     draft.category,
@@ -295,7 +296,13 @@ export default function EventBuilderView({ editEventId = null }) {
     const cleanDepartureCity = (draft.departureCity || draft.venue || '').trim();
     if (!cleanDepartureCity) {
       setStep(1);
-      showToast('Departure City / Venue Required', 'Please enter a Departure City / Venue in Step 1.', 'error');
+      showToast(
+        isSingleDay ? 'Venue Required' : 'Pickup Point Required',
+        isSingleDay
+          ? 'Please enter the Venue / Exact Location in Step 1.'
+          : 'Please enter the Pickup / Boarding Point in Step 1.',
+        'error'
+      );
       return;
     }
     const cleanDepTime = isSingleDay
@@ -374,6 +381,31 @@ export default function EventBuilderView({ editEventId = null }) {
       capacity: Number(draft.capacity) || 10,
     };
     if (isEdit) {
+      const oldCapacity = Number(existing.capacity || 0);
+      const oldSeatsLeft = Number(existing.seatsLeft ?? oldCapacity);
+      const newCapacity = Math.max(1, Math.floor(Number(payload.capacity) || 1));
+      const nextSeatsLeft = Math.min(
+        newCapacity,
+        Math.max(0, oldSeatsLeft + (newCapacity - oldCapacity))
+      );
+
+      const todayIST = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const endStr = String(payload.endDate || payload.startDate || '').trim().slice(0, 10);
+      const isPast = /^\d{4}-\d{2}-\d{2}$/.test(endStr) && endStr < todayIST;
+
+      let nextStatus = payload.status || existing.status;
+      if (['Live', 'Sold Out'].includes(nextStatus) && isPast) {
+        nextStatus = 'Closed';
+      } else if (nextStatus === 'Sold Out' && nextSeatsLeft > 0) {
+        nextStatus = 'Live';
+      } else if (nextStatus === 'Live' && nextSeatsLeft === 0) {
+        nextStatus = 'Sold Out';
+      }
+
+      payload.capacity = newCapacity;
+      payload.seatsLeft = nextSeatsLeft;
+      payload.status = nextStatus;
+
       const ok = await updateEvent(existing.id, payload);
       if (ok) router.push(`/events/${existing.id}`);
     } else {
@@ -416,7 +448,7 @@ export default function EventBuilderView({ editEventId = null }) {
               >
                 {categoryNames.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {getCategoryLabel(c)}
                   </option>
                 ))}
               </select>
@@ -458,7 +490,7 @@ export default function EventBuilderView({ editEventId = null }) {
               </select>
             </div>
             <div className="field" style={{ gridColumn: '1 / -1' }}>
-              <label className="field__label">{draft.category} Title *</label>
+              <label className="field__label">{getCategoryLabel(draft.category)} Title *</label>
               <input
                 type="text"
                 className="input"
@@ -474,7 +506,7 @@ export default function EventBuilderView({ editEventId = null }) {
               />
             </div>
             <div className="field" style={{ gridColumn: '1 / -1' }}>
-              <label className="field__label">{draft.category} Description *</label>
+              <label className="field__label">{getCategoryLabel(draft.category)} Description *</label>
               <div className="event-editor-shell">
                 <div className="event-editor-toolbar">
                   <div className="event-editor-toolbar__group">
@@ -556,13 +588,13 @@ export default function EventBuilderView({ editEventId = null }) {
                   </select>
                 </div>
                 <div className="field" style={{ gridColumn: '1 / -1' }}>
-                  <label className="field__label">Departure City / Venue *</label>
+                  <label className="field__label">Venue / Exact Location *</label>
                   <input
                     type="text"
                     className="input"
                     value={draft.departureCity || draft.venue || ''}
                     onChange={(e) => update({ departureCity: e.target.value, venue: e.target.value })}
-                    placeholder="e.g. Indiranagar, Bengaluru / Bandra West"
+                    placeholder="e.g. Indiranagar 100ft Rooftop, Bengaluru"
                   />
                 </div>
                 <div className="field">
@@ -684,13 +716,13 @@ export default function EventBuilderView({ editEventId = null }) {
                   </select>
                 </div>
                 <div className="field">
-                  <label className="field__label">Departure City / Venue *</label>
+                  <label className="field__label">Pickup / Boarding Point *</label>
                   <input
                     type="text"
                     className="input"
                     value={draft.departureCity || ''}
                     onChange={(e) => update({ departureCity: e.target.value })}
-                    placeholder="e.g. RK Ashram, Delhi / Guwahati"
+                    placeholder="e.g. RK Ashram Marg, Delhi"
                   />
                 </div>
                 <div className="field">
@@ -798,7 +830,7 @@ export default function EventBuilderView({ editEventId = null }) {
                     ? `Maximum ${MAX_FEATURED_LIMIT} featured events reached in ${featuredScopeLabel}. Unfeature one first.`
                     : isSingleDay
                     ? 'Limit applies per category and location. Only featured events show on Home.'
-                    : 'Only featured events appear in the Group Trips section on the website home page.'}
+                    : 'Only featured events appear in the Trips section on the website home page.'}
                 </div>
               </div>
               <label className={`featured-switch ${featuredLimitReached ? 'featured-switch--disabled' : ''}`}>
@@ -818,7 +850,7 @@ export default function EventBuilderView({ editEventId = null }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div className="callout callout--pink">
               <div style={{ fontWeight: 800, color: 'var(--color-white)' }}>
-                {draft.category} → {draft.subcategory}
+                {getCategoryLabel(draft.category)} → {draft.subcategory}
               </div>
               <div style={{ color: 'var(--color-slate-300)', marginTop: 2 }}>{hint}</div>
             </div>

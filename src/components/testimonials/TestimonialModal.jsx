@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import AvatarBadge from '@/components/ui/AvatarBadge';
 import { useAdmin } from '@/context/AdminContext';
+import { getCategoryLabel } from '@/utils/formatters';
 
 export default function TestimonialModal({ isOpen, onClose, existing, events, onSave }) {
   const { meta, uploadImage } = useAdmin();
@@ -189,7 +190,7 @@ export default function TestimonialModal({ isOpen, onClose, existing, events, on
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
-                    {cat}
+                    {getCategoryLabel(cat)}
                   </option>
                 ))}
               </select>

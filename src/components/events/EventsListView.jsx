@@ -14,6 +14,7 @@ import { useAdmin } from '@/context/AdminContext';
 import {
   fmtDateRange,
   fmtTimeAMPM,
+  getCategoryLabel,
   getEventDurationLabel,
   getFeaturedScopeCount,
   isSingleDayCategory,
@@ -55,8 +56,8 @@ export default function EventsListView() {
 
   const getEventScopeLabel = (ev) =>
     isSingleDayCategory(ev.category)
-      ? `${ev.category} · ${ev.city || ev.departureCity}`
-      : ev.category;
+      ? `${getCategoryLabel(ev.category)} · ${ev.city || ev.departureCity}`
+      : getCategoryLabel(ev.category);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -120,8 +121,8 @@ export default function EventsListView() {
         ? 'All Events'
         : `All Events · ${cityFilter}`
       : cityFilter === 'All'
-      ? categoryFilter
-      : `${categoryFilter} · ${cityFilter}`;
+      ? getCategoryLabel(categoryFilter)
+      : `${getCategoryLabel(categoryFilter)} · ${cityFilter}`;
 
   if (isLoadingData && events.length === 0) {
     return (
@@ -176,7 +177,7 @@ export default function EventsListView() {
             <option value="All">All Categories</option>
             {categories.map((cat) => (
               <option key={cat} value={cat}>
-                {cat}
+                {getCategoryLabel(cat)}
               </option>
             ))}
           </select>
@@ -250,7 +251,7 @@ export default function EventsListView() {
                   ? `Featured in ${scopeTitle}: ${selectedFeaturedCount}/${MAX_FEATURED} (only featured show on Home)`
                   : isCityScopedFilter
                   ? `Select a location to manage up to ${MAX_FEATURED} featured events per city (${selectedFeaturedCount} featured across all cities)`
-                  : `Up to ${MAX_FEATURED} featured events per city for Group Experiences / Things to Do, and ${MAX_FEATURED} total for Group Trips`}
+                  : `Up to ${MAX_FEATURED} featured events per city for Experiences / Activities, and ${MAX_FEATURED} total for Trips`}
               </p>
             </div>
             {showScopedCounter && (
@@ -283,7 +284,7 @@ export default function EventsListView() {
                       )}
                     </div>
                     <div className="list-row__meta">
-                      {ev.category}
+                      {getCategoryLabel(ev.category)}
                       {ev.subcategory ? ` · ${ev.subcategory}` : ''} · {ev.departureCity || ev.city} ·{' '}
                       {fmtDateRange(ev.startDate, ev.endDate)}
                       {(isSingleDayCategory(ev.category) ? ev.startTime : ev.departureTime || ev.startTime)
@@ -341,7 +342,7 @@ export default function EventsListView() {
                   ? `Featured in ${scopeTitle}: ${selectedFeaturedCount}/${MAX_FEATURED} (only featured show on Home)`
                   : isCityScopedFilter
                   ? `Select a location to manage up to ${MAX_FEATURED} featured events per city (${selectedFeaturedCount} featured across all cities)`
-                  : `Up to ${MAX_FEATURED} featured events per city for Group Experiences / Things to Do, and ${MAX_FEATURED} total for Group Trips`}
+                  : `Up to ${MAX_FEATURED} featured events per city for Experiences / Activities, and ${MAX_FEATURED} total for Trips`}
               </p>
             </div>
             {showScopedCounter && (
@@ -376,7 +377,7 @@ export default function EventsListView() {
                         </div>
                         <div className="calendar-card__title">{ev.title}</div>
                         <div className="calendar-card__meta">
-                          {ev.category} · {ev.departureCity || ev.city}
+                          {getCategoryLabel(ev.category)} · {ev.departureCity || ev.city}
                           {getEventDurationLabel(ev) ? ` · ${getEventDurationLabel(ev)}` : ''} · {getSeatsBooked(ev.id)}/{ev.capacity} seats
                           {ev.hostName ? ` · Host: ${ev.hostName}` : ''}
                         </div>

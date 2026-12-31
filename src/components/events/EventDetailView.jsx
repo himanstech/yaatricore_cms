@@ -19,6 +19,7 @@ import {
   fmtDate,
   fmtDateRange,
   fmtTimeAMPM,
+  getCategoryLabel,
   getEventDurationLabel,
   getFeaturedScopeCount,
   inr,
@@ -180,8 +181,8 @@ export default function EventDetailView({ eventId }) {
             onClick={() => toggleEventFeatured(ev.id, !ev.featured)}
             title={
               isSingleDayCategory(ev.category)
-                ? `Maximum ${MAX_FEATURED_LIMIT} featured events in ${ev.category} · ${ev.city}`
-                : `Maximum ${MAX_FEATURED_LIMIT} featured events in ${ev.category}`
+                ? `Maximum ${MAX_FEATURED_LIMIT} featured events in ${getCategoryLabel(ev.category)} · ${ev.city}`
+                : `Maximum ${MAX_FEATURED_LIMIT} featured events in ${getCategoryLabel(ev.category)}`
             }
           >
             <Star size={14} fill={ev.featured ? 'currentColor' : 'none'} />
@@ -223,7 +224,7 @@ export default function EventDetailView({ eventId }) {
         <div className="detail-hero-row">
           <div className="detail-hero__info">
             <div className="row-actions">
-              <span className="badge badge--neutral">{ev.category}</span>
+              <span className="badge badge--neutral">{getCategoryLabel(ev.category)}</span>
               {ev.subcategory && <span className="badge badge--pink">{ev.subcategory}</span>}
               <StatusBadge status={ev.status} />
               {ev.featured && (
