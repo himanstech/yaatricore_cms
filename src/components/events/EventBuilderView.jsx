@@ -323,6 +323,12 @@ export default function EventBuilderView({ editEventId = null }) {
       ? formatHoursMinutes(durationHours, durationMinutes) || (draft.duration || '').trim()
       : formatDaysNights(durationDays, durationNights) || (draft.duration || '').trim() || '3D / 2N';
 
+    if (!isSingleDay && draft.startDate && draft.endDate && draft.endDate < draft.startDate) {
+      setStep(1);
+      showToast('Invalid Dates', 'End date cannot be before start date.', 'error');
+      return;
+    }
+
     if (!isSingleDay && (durationDays === null || durationDays < 1)) {
       setStep(1);
       showToast('Days Required', 'Please enter at least 1 day for the trip duration.', 'error');
@@ -770,7 +776,15 @@ export default function EventBuilderView({ editEventId = null }) {
                     type="date"
                     className="input"
                     value={draft.startDate}
-                    onChange={(e) => update({ startDate: e.target.value })}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      update({
+                        startDate: nextStart,
+                        ...(draft.endDate && nextStart && draft.endDate < nextStart
+                          ? { endDate: nextStart }
+                          : {}),
+                      });
+                    }}
                   />
                 </div>
                 <div className="field">
@@ -778,9 +792,20 @@ export default function EventBuilderView({ editEventId = null }) {
                   <input
                     type="date"
                     className="input"
+                    min={draft.startDate || undefined}
                     value={draft.endDate}
                     onChange={(e) => update({ endDate: e.target.value })}
+                    style={
+                      draft.startDate && draft.endDate && draft.endDate < draft.startDate
+                        ? { borderColor: 'var(--color-rose-border)' }
+                        : undefined
+                    }
                   />
+                  {draft.startDate && draft.endDate && draft.endDate < draft.startDate && (
+                    <span style={{ fontSize: 11, color: 'var(--color-rose-soft)', fontWeight: 600 }}>
+                      End date cannot be before start date.
+                    </span>
+                  )}
                 </div>
                 <div className="field">
                   <label className="field__label">Duration — Days *</label>
@@ -1485,7 +1510,19 @@ export default function EventBuilderView({ editEventId = null }) {
             <button
               type="button"
               className="btn btn--primary btn--lg"
-              onClick={() => setStep((s) => s + 1)}
+              onClick={() => {
+                if (
+                  step === 1 &&
+                  !isSingleDay &&
+                  draft.startDate &&
+                  draft.endDate &&
+                  draft.endDate < draft.startDate
+                ) {
+                  showToast('Invalid Dates', 'End date cannot be before start date.', 'error');
+                  return;
+                }
+                setStep((s) => s + 1);
+              }}
             >
               Next Step →
             </button>
