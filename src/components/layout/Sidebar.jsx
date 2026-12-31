@@ -13,6 +13,7 @@ import {
   HelpCircle,
   MessageSquareQuote,
   MapPin,
+  Users,
   CreditCard,
   LifeBuoy,
   Globe,
@@ -55,6 +56,12 @@ export const NAV_ITEMS = [
     label: 'Testimonials',
     icon: MessageSquareQuote,
     match: (p) => p.startsWith('/testimonials'),
+  },
+  {
+    href: '/hosts',
+    label: 'Hosts',
+    icon: Users,
+    match: (p) => p.startsWith('/hosts'),
   },
   {
     href: '/cities',

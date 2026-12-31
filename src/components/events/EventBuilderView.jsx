@@ -28,7 +28,10 @@ const MINS = ['00', '15', '30', '45'];
 
 export default function EventBuilderView({ editEventId = null }) {
   const router = useRouter();
-  const { events, meta, cities: cityDocs, createEvent, updateEvent, uploadImage, uploadImages, showToast } = useAdmin();
+  const { events, hosts, meta, cities: cityDocs, createEvent, updateEvent, uploadImage, uploadImages, showToast } = useAdmin();
+  const selectableHosts = (Array.isArray(hosts) ? hosts : []).filter(
+    (h) => h.status !== 'Inactive' || h.id === existing?.hostId
+  );
   const activeCities = (Array.isArray(cityDocs) && cityDocs.length
     ? cityDocs.filter((c) => c.active !== false).map((c) => c.name)
     : Array.isArray(meta?.cities)
@@ -50,6 +53,8 @@ export default function EventBuilderView({ editEventId = null }) {
       : { hours: '', minutes: '' };
     return {
       ...copy,
+      hostId: copy.hostId || '',
+      hostName: copy.hostName || '',
       departureCity: copy.departureCity || copy.city || '',
       departureTime: copy.departureTime || copy.startTime || '',
       durationDays:
@@ -343,6 +348,8 @@ export default function EventBuilderView({ editEventId = null }) {
       .filter(Boolean)
       .join('\n\n');
 
+    const selectedHost = (Array.isArray(hosts) ? hosts : []).find((h) => h.id === draft.hostId);
+
     const payload = {
       ...draft,
       title: draft.title.trim(),
@@ -350,6 +357,8 @@ export default function EventBuilderView({ editEventId = null }) {
       city: cleanCity,
       departureCity: cleanDepartureCity,
       venue: isSingleDay ? cleanDepartureCity : draft.venue || '',
+      hostId: draft.hostId || '',
+      hostName: selectedHost ? selectedHost.name : draft.hostId ? draft.hostName || '' : '',
       startTime: cleanDepTime,
       departureTime: isSingleDay ? '' : cleanDepTime,
       durationDays,
@@ -422,6 +431,28 @@ export default function EventBuilderView({ editEventId = null }) {
                 {(categoryMap[draft.category] || []).map((sub) => (
                   <option key={sub} value={sub}>
                     {sub}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field" style={{ gridColumn: '1 / -1' }}>
+              <label className="field__label">Host <span className="field__hint">(Optional)</span></label>
+              <select
+                className="select"
+                value={draft.hostId || ''}
+                onChange={(e) => {
+                  const chosenId = e.target.value;
+                  const chosen = (Array.isArray(hosts) ? hosts : []).find((h) => h.id === chosenId);
+                  update({
+                    hostId: chosenId,
+                    hostName: chosen ? chosen.name : '',
+                  });
+                }}
+              >
+                <option value="">No host assigned</option>
+                {selectableHosts.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name}{h.role ? ` — ${h.role}` : ''}
                   </option>
                 ))}
               </select>

@@ -117,6 +117,15 @@ export const eventsApi = {
   remove: (id) => apiRequest(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
+export const hostsApi = {
+  list: (params = {}) => apiRequest(`/api/hosts${buildQuery({ status: 'All', ...params })}`),
+  get: (id) => apiRequest(`/api/hosts/${encodeURIComponent(id)}`),
+  create: (payload) => apiRequest('/api/hosts', { method: 'POST', body: payload }),
+  update: (id, payload) =>
+    apiRequest(`/api/hosts/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  remove: (id) => apiRequest(`/api/hosts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
 export const citiesApi = {
   list: (all = true) => apiRequest(`/api/cities${buildQuery(all ? { all: 'true' } : {})}`),
   create: (payload) => apiRequest('/api/cities', { method: 'POST', body: payload }),

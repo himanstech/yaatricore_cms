@@ -291,6 +291,7 @@ export default function EventsListView() {
                         : ''}
                       {getEventDurationLabel(ev) ? ` · ${getEventDurationLabel(ev)}` : ''}{' '}
                       · <strong>{getSeatsBooked(ev.id)}/{ev.capacity}</strong> seats
+                      {ev.hostName ? ` · Host: ${ev.hostName}` : ''}
                     </div>
                   </div>
                   <div className="events-row-actions">
@@ -377,6 +378,7 @@ export default function EventsListView() {
                         <div className="calendar-card__meta">
                           {ev.category} · {ev.departureCity || ev.city}
                           {getEventDurationLabel(ev) ? ` · ${getEventDurationLabel(ev)}` : ''} · {getSeatsBooked(ev.id)}/{ev.capacity} seats
+                          {ev.hostName ? ` · Host: ${ev.hostName}` : ''}
                         </div>
                       </div>
                       <div className="events-row-actions">

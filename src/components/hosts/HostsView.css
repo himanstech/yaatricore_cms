@@ -1,0 +1,53 @@
+.host-card {
+  background-color: var(--color-bg-dark);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.host-card__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.host-card__name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-white);
+}
+
+.host-card__role {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-pink-soft);
+  margin-top: 2px;
+}
+
+.host-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-slate-400);
+}
+
+.host-card__bio {
+  font-size: 12px;
+  color: var(--color-slate-300);
+  line-height: 1.5;
+}
+
+.host-card__footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

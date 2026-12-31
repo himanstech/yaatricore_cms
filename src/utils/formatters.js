@@ -156,6 +156,8 @@ export function defaultEventDraft() {
     durationNights: 4,
     durationHours: '',
     durationMinutes: '',
+    hostId: '',
+    hostName: '',
     startTime: '18:00',
     departureTime: '18:00',
     dayList: [

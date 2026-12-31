@@ -10,6 +10,7 @@ import {
   eventsApi,
   faqsApi,
   getAdminToken,
+  hostsApi,
   leadsApi,
   mediaApi,
   metaApi,
@@ -186,6 +187,7 @@ export function AdminProvider({ children }) {
   const [cities, setCities] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [events, setEvents] = useState([]);
+  const [hosts, setHosts] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [blogs, setBlogs] = useState([]);
   const [faqTabs, setFaqTabs] = useState([]);
@@ -218,6 +220,7 @@ export function AdminProvider({ children }) {
         citiesApi.list(true),
         dashboardApi.getOverview(),
         eventsApi.list(),
+        hostsApi.list(),
         bookingsApi.listAdmin(),
         blogsApi.list(),
         faqsApi.list(),
@@ -227,7 +230,7 @@ export function AdminProvider({ children }) {
         mediaApi.list(),
       ]);
 
-      const [metaR, ctR, dashR, evR, bkR, blR, fqR, tsR, ldR, spR, mdR] = results;
+      const [metaR, ctR, dashR, evR, hsR, bkR, blR, fqR, tsR, ldR, spR, mdR] = results;
 
       if (metaR.status === 'fulfilled' && metaR.value?.data) {
         setMeta({ ...EMPTY_META, ...metaR.value.data });
@@ -253,6 +256,9 @@ export function AdminProvider({ children }) {
       }
       if (evR.status === 'fulfilled' && Array.isArray(evR.value?.data)) {
         setEvents(evR.value.data.map(normalizeEvent));
+      }
+      if (hsR.status === 'fulfilled' && Array.isArray(hsR.value?.data)) {
+        setHosts(hsR.value.data.map((h) => ({ ...h, id: h.id || h._id })));
       }
       if (bkR.status === 'fulfilled' && Array.isArray(bkR.value?.data)) {
         setBookings(bkR.value.data.map(normalizeBooking));
@@ -933,6 +939,52 @@ export function AdminProvider({ children }) {
     [showToast]
   );
 
+  // Host Actions
+  const saveHost = useCallback(
+    async (id, payload) => {
+      try {
+        if (id) {
+          const res = await hostsApi.update(id, payload);
+          const updated = { ...(res?.data || payload), id: res?.data?.id || res?.data?._id || id };
+          setHosts((prev) => prev.map((h) => (h.id === id ? updated : h)));
+          setEvents((prev) =>
+            prev.map((ev) => (ev.hostId === id ? { ...ev, hostName: updated.name } : ev))
+          );
+          showToast('Host Updated', `"${updated.name}" saved.`, 'success');
+        } else {
+          const res = await hostsApi.create(payload);
+          const created = { ...(res?.data || payload), id: res?.data?.id || res?.data?._id };
+          setHosts((prev) => [created, ...prev]);
+          showToast('Host Added', `"${created.name}" is now available in Create Event.`, 'success');
+        }
+        return true;
+      } catch (err) {
+        showToast('Save Failed', err.message, 'error');
+        return false;
+      }
+    },
+    [showToast]
+  );
+
+  const deleteHost = useCallback(
+    async (id) => {
+      const target = hosts.find((h) => h.id === id);
+      try {
+        await hostsApi.remove(id);
+        setHosts((prev) => prev.filter((h) => h.id !== id));
+        setEvents((prev) =>
+          prev.map((ev) =>
+            ev.hostId === id ? { ...ev, host: null, hostId: '', hostName: '' } : ev
+          )
+        );
+        showToast('Host Removed', `"${target?.name || 'Host'}" was deleted.`, 'info');
+      } catch (err) {
+        showToast('Delete Failed', err.message, 'error');
+      }
+    },
+    [hosts, showToast]
+  );
+
   // Testimonial Actions
   const saveTestimonial = useCallback(
     async (id, record) => {
@@ -1051,6 +1103,7 @@ export function AdminProvider({ children }) {
         cities,
         dashboard,
         events,
+        hosts,
         bookings,
         blogs,
         faqTabs,
@@ -1094,6 +1147,8 @@ export function AdminProvider({ children }) {
         deleteFaq,
         saveTestimonial,
         deleteTestimonial,
+        saveHost,
+        deleteHost,
         messageLead,
         changeSupportStatus,
         createSupportTicket,

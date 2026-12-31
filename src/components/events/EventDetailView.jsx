@@ -253,6 +253,12 @@ export default function EventDetailView({ eventId }) {
                 </>
               )}
               {getEventDurationLabel(ev) ? ` · ${getEventDurationLabel(ev)}` : ''} · {ev.capacity} seats
+              {ev.hostName && (
+                <>
+                  {' '}
+                  · Hosted by <strong>{ev.hostName}</strong>
+                </>
+              )}
             </p>
           </div>
 
