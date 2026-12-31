@@ -107,20 +107,26 @@ export default function HostModal({ isOpen, onClose, existing, onSave }) {
               Host Profile Photo
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <AvatarBadge name={draft.name || 'YH'} avatarUrl={draft.avatarUrl} />
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <label className="btn btn--secondary btn--sm" style={{ cursor: 'pointer' }}>
-                  Upload Photo
-                  <input type="file" accept="image/*" hidden onChange={handleAvatarUpload} />
-                </label>
-                {draft.avatarUrl && (
+              <AvatarBadge
+                name={draft.name || 'YH'}
+                avatarUrl={draft.avatarUrl}
+                size="lg"
+                onUpload={handleAvatarUpload}
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {draft.avatarUrl ? (
                   <button
                     type="button"
                     className="btn btn--soft-danger btn--sm"
+                    style={{ alignSelf: 'flex-start' }}
                     onClick={() => setDraft((prev) => ({ ...prev, avatarUrl: '', avatarPublicId: '' }))}
                   >
-                    Remove
+                    Remove photo
                   </button>
+                ) : (
+                  <span style={{ fontSize: 12, color: 'var(--color-slate-400)' }}>
+                    Click the camera icon to upload a photo
+                  </span>
                 )}
               </div>
             </div>
