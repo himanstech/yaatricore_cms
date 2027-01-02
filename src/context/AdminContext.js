@@ -945,6 +945,14 @@ export function AdminProvider({ children }) {
     async (eventId, newStatus) => {
       const target = events.find((e) => e.id === eventId);
       if (!target || target.status === newStatus) return;
+      if (target.status === 'Closed') {
+        showToast(
+          'Closed Event Locked',
+          `"${target.title}" is closed. Its status cannot be changed.`,
+          'warning'
+        );
+        return;
+      }
       try {
         const res = await eventsApi.changeStatus(eventId, newStatus);
         const updated = normalizeEvent(res?.data);

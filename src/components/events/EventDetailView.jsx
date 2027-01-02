@@ -5,7 +5,7 @@ import './EventDetailView.css';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { RotateCcw, Star } from 'lucide-react';
+import { Lock, RotateCcw, Star } from 'lucide-react';
 import AdminShell from '@/components/layout/AdminShell';
 import { ArticleContent } from '@/components/blog/BlogDetailView';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -191,20 +191,31 @@ export default function EventDetailView({ eventId }) {
               {getFeaturedScopeCount(events, ev.category, ev.city || ev.departureCity)}/{MAX_FEATURED_LIMIT})
             </span>
           </button>
-          <label className="status-pill-select">
-            <span>Status:</span>
-            <select
-              aria-label="Event status"
-              value={ev.status}
-              onChange={(e) => changeEventStatus(ev.id, e.target.value)}
+          {ev.status === 'Closed' ? (
+            <span
+              className="status-pill-select status-pill-select--locked"
+              title="Closed events are locked and their status cannot be changed"
             >
-              {eventStatuses.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Lock size={13} />
+              <span>Status:</span>
+              <strong>Closed</strong>
+            </span>
+          ) : (
+            <label className="status-pill-select">
+              <span>Status:</span>
+              <select
+                aria-label="Event status"
+                value={ev.status}
+                onChange={(e) => changeEventStatus(ev.id, e.target.value)}
+              >
+                {eventStatuses.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <Link href={`/events/${ev.id}/edit`} className="btn btn--secondary">
             Edit Event
           </Link>
