@@ -429,6 +429,8 @@ export default function EventBuilderView({ editEventId = null }) {
       let nextStatus = payload.status || existing.status;
       if (['Live', 'Sold Out'].includes(nextStatus) && isPast) {
         nextStatus = 'Closed';
+      } else if (nextStatus === 'Closed' && !isPast && endStr) {
+        nextStatus = nextSeatsLeft > 0 ? 'Live' : 'Sold Out';
       } else if (nextStatus === 'Sold Out' && nextSeatsLeft > 0) {
         nextStatus = 'Live';
       } else if (nextStatus === 'Live' && nextSeatsLeft === 0) {
