@@ -155,6 +155,11 @@ export const bookingsApi = {
   },
   refund: (id, payload = {}) =>
     apiRequest(`/api/bookings/${encodeURIComponent(id)}/refund`, { method: 'POST', body: payload }),
+  rejectCancelRequest: (id, payload = {}) =>
+    apiRequest(`/api/bookings/${encodeURIComponent(id)}/cancel-request/reject`, {
+      method: 'POST',
+      body: payload,
+    }),
   getRefundPreview: (id) =>
     apiRequest(`/api/bookings/${encodeURIComponent(id)}/refund-preview`),
   updateStatus: (id, status) =>

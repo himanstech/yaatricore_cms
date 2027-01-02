@@ -13,6 +13,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal';
 import EmailComposerModal from '@/components/messaging/EmailComposerModal';
 import WhatsappComposerModal from '@/components/messaging/WhatsappComposerModal';
 import RefundModal from '@/components/payments/RefundModal';
+import RejectCancelModal from '@/components/payments/RejectCancelModal';
 import { useAdmin } from '@/context/AdminContext';
 import {
   calcGst,
@@ -39,6 +40,7 @@ export default function EventDetailView({ eventId }) {
     deleteEvent,
     markBookingsMessaged,
     processRefund,
+    rejectCancelRequest,
   } = useAdmin();
   const eventStatuses = meta?.eventStatuses || [];
 
@@ -46,6 +48,7 @@ export default function EventDetailView({ eventId }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [refundTarget, setRefundTarget] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const [emailModal, setEmailModal] = useState(null); // { targets, label }
   const [waModal, setWaModal] = useState(null); // { targets, label }
 
@@ -63,7 +66,33 @@ export default function EventDetailView({ eventId }) {
   }
 
   const customers = bookings.filter((b) => b.eventId === ev.id);
-  const cancelRequests = customers.filter((b) => b.cancelRequest);
+  const cancelRecords = (() => {
+    const records = [];
+    customers.forEach((b) => {
+      const byReqId = new Map();
+      if (Array.isArray(b.cancelRequestHistory)) {
+        b.cancelRequestHistory.forEach((item) => {
+          if (item?.requestId) byReqId.set(item.requestId, item);
+        });
+      }
+      if (b.cancelRequest?.requestId) {
+        byReqId.set(b.cancelRequest.requestId, {
+          ...byReqId.get(b.cancelRequest.requestId),
+          ...b.cancelRequest,
+        });
+      }
+      byReqId.forEach((req) => {
+        const isPending =
+          !b.eventCancelled &&
+          !['Refunded', 'Cancelled'].includes(b.status) &&
+          b.cancelRequest?.requestId === req.requestId &&
+          (b.status === 'Cancellation Requested' || req.status === 'Pending Review');
+        records.push({ booking: b, req, isPending });
+      });
+    });
+    return records.sort((a, b) => Number(b.isPending) - Number(a.isPending));
+  })();
+  const pendingCancelCount = cancelRecords.filter((r) => r.isPending).length;
   const isSingleDay = isSingleDayCategory(ev.category);
   const validSelected = selectedIds.filter((id) => customers.some((c) => c.id === id));
   const allSelected = customers.length > 0 && validSelected.length === customers.length;
@@ -467,24 +496,38 @@ export default function EventDetailView({ eventId }) {
         )}
       </section>
 
-      {cancelRequests.length > 0 && (
-        <section className="card card--amber">
-          <div className="card__header card__header--amber">
+      {cancelRecords.length > 0 && (
+        <section className={`card ${pendingCancelCount > 0 ? 'card--amber' : ''}`}>
+          <div className={`card__header ${pendingCancelCount > 0 ? 'card__header--amber' : ''}`}>
             <div>
-              <h3 className="card__title">Cancellation Requests ({cancelRequests.length})</h3>
+              <h3 className="card__title">
+                Cancellation Requests (
+                {pendingCancelCount > 0
+                  ? `${pendingCancelCount} Pending · ${cancelRecords.length} Total`
+                  : `${cancelRecords.length} Recorded`}
+                )
+              </h3>
               <p className="card__subtitle">
-                Review user cancellation requests for this {isSingleDay ? 'event' : 'trip'}. Issuing
-                a refund automatically marks their booking as Cancelled.
+                Review user cancellation requests for this {isSingleDay ? 'event' : 'trip'}.
+                Approved refunds cancel the booking; rejected requests remain permanently recorded.
               </p>
             </div>
           </div>
           <div className="card__divider-list">
-            {cancelRequests.map((b) => {
-              const req = b.cancelRequest;
+            {cancelRecords.map(({ booking: b, req, isPending }) => {
               const isCancelled =
-                b.eventCancelled || b.status === 'Refunded' || b.status === 'Cancelled';
+                (b.eventCancelled || b.status === 'Refunded' || b.status === 'Cancelled') &&
+                b.cancelRequest?.requestId === req.requestId;
+              const isRejected = req.status === 'Rejected' && !isCancelled;
+              const badgeLabel = isPending
+                ? 'Cancel Requested'
+                : isCancelled
+                  ? b.status === 'Refunded'
+                    ? 'Approved & Refunded'
+                    : 'Cancelled'
+                  : req.status || 'Recorded';
               return (
-                <div key={b.id} className="list-row">
+                <div key={`${b.id}-${req.requestId}`} className="list-row">
                   <div className="list-row__main">
                     <div className="list-row__title-row">
                       <span className="list-row__title">{b.customer}</span>
@@ -492,29 +535,57 @@ export default function EventDetailView({ eventId }) {
                       <span className="mono-chip" style={{ color: 'var(--color-pink-soft)' }}>
                         {b.id}
                       </span>
-                      <StatusBadge status={isCancelled ? 'Cancelled' : 'Cancel Requested'} />
+                      <StatusBadge status={badgeLabel} />
                     </div>
                     <div className="list-row__meta" style={{ color: 'var(--color-slate-200)' }}>
                       <strong>Reason:</strong> {req.reason}
                       {req.details ? ` · ${req.details}` : ''}
                     </div>
+                    {(isRejected || req.rejectionReason) && (
+                      <div className="list-row__meta cancel-record-rejection">
+                        <strong>Rejection Reason:</strong>{' '}
+                        {req.rejectionReason || req.adminNote || 'Rejected by admin'}
+                        {req.adminNote && req.rejectionReason && req.adminNote !== req.rejectionReason
+                          ? ` · Note: ${req.adminNote}`
+                          : ''}
+                      </div>
+                    )}
                     <div className="list-row__meta">
-                      Requested on {req.requestedAt || 'Recently'} · Amount:{' '}
+                      Requested on {req.requestedAt || 'Recently'}
+                      {req.reviewedAt ? ` · Reviewed ${req.reviewedAt}` : ''}
+                      {req.reviewedBy ? ` by ${req.reviewedBy}` : ''} · Amount:{' '}
                       <strong>{inr(b.totalAmount)}</strong> ({b.pax} pax)
                     </div>
                   </div>
-                  {isCancelled ? (
+                  {isPending ? (
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="btn btn--soft-amber"
+                        onClick={() => setRejectTarget(b)}
+                      >
+                        Reject Request
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--danger"
+                        onClick={() => setRefundTarget(b)}
+                      >
+                        Review &amp; Refund
+                      </button>
+                    </div>
+                  ) : isCancelled ? (
                     <span className="tone-rose" style={{ fontSize: 12, fontWeight: 700 }}>
-                      Refunded &amp; Cancelled
+                      {b.status === 'Refunded' ? 'Refunded & Cancelled' : 'Cancelled'}
+                    </span>
+                  ) : isRejected ? (
+                    <span className="tone-emerald" style={{ fontSize: 12, fontWeight: 700 }}>
+                      Rejected · Kept Active
                     </span>
                   ) : (
-                    <button
-                      type="button"
-                      className="btn btn--danger"
-                      onClick={() => setRefundTarget(b)}
-                    >
-                      Review &amp; Refund
-                    </button>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-slate-400)' }}>
+                      {req.status}
+                    </span>
                   )}
                 </div>
               );
@@ -689,6 +760,17 @@ export default function EventDetailView({ eventId }) {
         eventTitle={ev.title}
         onClose={() => setRefundTarget(null)}
         onConfirmRefund={processRefund}
+        onRejectCancel={(b) => {
+          setRefundTarget(null);
+          setRejectTarget(b);
+        }}
+      />
+
+      <RejectCancelModal
+        booking={rejectTarget}
+        eventTitle={ev.title}
+        onClose={() => setRejectTarget(null)}
+        onConfirmReject={rejectCancelRequest}
       />
 
       <EmailComposerModal

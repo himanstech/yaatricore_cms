@@ -24,7 +24,11 @@ export default function DashboardView() {
     .reduce((sum, b) => sum + b.totalAmount, 0);
   const draftEvents = events.filter((e) => e.status === 'Draft').length;
   const cancelRequestsCount = bookings.filter(
-    (b) => b.cancelRequest && !b.eventCancelled && b.status !== 'Refunded'
+    (b) =>
+      !b.eventCancelled &&
+      !['Refunded', 'Cancelled'].includes(b.status) &&
+      (b.status === 'Cancellation Requested' ||
+        b.cancelRequest?.status === 'Pending Review')
   ).length;
   const newLeadsCount = leads.filter((l) => l.status === 'New').length;
   const openTicketsCount = supportTickets.filter((t) => t.status === 'Open').length;

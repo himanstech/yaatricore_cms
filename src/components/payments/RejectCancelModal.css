@@ -1,0 +1,74 @@
+.reject-cancel-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.reject-cancel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reject-cancel-customer-note {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  color: var(--color-slate-300);
+  line-height: 1.45;
+}
+
+.reject-cancel-customer-note strong {
+  color: var(--color-white);
+}
+
+.reject-cancel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reject-cancel-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-slate-300);
+}
+
+.reject-cancel-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reject-cancel-chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-dark);
+  color: var(--color-slate-300);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.reject-cancel-chip:hover {
+  border-color: var(--color-pink-border);
+  color: var(--color-white);
+}
+
+.reject-cancel-chip--active {
+  background-color: var(--color-rose-tint);
+  border-color: var(--color-rose-border);
+  color: var(--color-rose-soft);
+}
+
+.reject-cancel-textarea {
+  resize: vertical;
+  min-height: 76px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  line-height: 1.45;
+}

@@ -6,7 +6,13 @@ import Modal from '@/components/ui/Modal';
 import { bookingsApi } from '@/lib/api';
 import { inr } from '@/utils/formatters';
 
-export default function RefundModal({ booking, eventTitle, onClose, onConfirmRefund }) {
+export default function RefundModal({
+  booking,
+  eventTitle,
+  onClose,
+  onConfirmRefund,
+  onRejectCancel,
+}) {
   const [preview, setPreview] = useState(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [mode, setMode] = useState('policy'); // 'policy' | 'full' | 'custom'
@@ -59,6 +65,10 @@ export default function RefundModal({ booking, eventTitle, onClose, onConfirmRef
   const isRazorpay = Boolean(booking.razorpayOrderId && booking.paymentId);
   const computedPct =
     totalPaid > 0 ? Math.round((computedAmount / totalPaid) * 100) : 0;
+  const hasPendingCancelRequest =
+    !['Refunded', 'Cancelled'].includes(booking.status) &&
+    (booking.status === 'Cancellation Requested' ||
+      booking.cancelRequest?.status === 'Pending Review');
 
   const handleConfirm = async () => {
     if (submitting) return;
@@ -277,6 +287,16 @@ export default function RefundModal({ booking, eventTitle, onClose, onConfirmRef
         <button type="button" className="btn btn--secondary" disabled={submitting} onClick={onClose}>
           Cancel
         </button>
+        {hasPendingCancelRequest && onRejectCancel && (
+          <button
+            type="button"
+            className="btn btn--soft-amber"
+            disabled={submitting}
+            onClick={() => onRejectCancel(booking)}
+          >
+            Reject Request
+          </button>
+        )}
         <button
           type="button"
           className="btn btn--danger"

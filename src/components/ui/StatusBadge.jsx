@@ -5,16 +5,21 @@ const STATUS_MAP = {
   Paid: 'badge--success',
   Active: 'badge--success',
   Resolved: 'badge--success',
+  'Approved & Refunded': 'badge--success',
   Pending: 'badge--warning',
+  'Pending Review': 'badge--warning',
   'In Progress': 'badge--warning',
   'Cancel Requested': 'badge--warning',
+  'Cancellation Requested': 'badge--warning',
   'Sold Out': 'badge--warning',
   Cancelled: 'badge--danger',
+  Rejected: 'badge--danger',
   Open: 'badge--danger',
   Refunded: 'badge--danger',
   New: 'badge--pink',
   Draft: 'badge--neutral',
   Closed: 'badge--neutral',
+  Withdrawn: 'badge--neutral',
 };
 
 export function StatusBadge({ status }) {

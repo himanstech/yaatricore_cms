@@ -11,9 +11,30 @@ export default function ReceiptModal({
   eventTitle,
   onClose,
   onRequestRefund,
+  onRequestRejectCancel,
   onRequestCancelPending,
 }) {
   if (!booking) return null;
+
+  const cancelHistory = (() => {
+    const map = new Map();
+    if (Array.isArray(booking.cancelRequestHistory)) {
+      booking.cancelRequestHistory.forEach((item) => {
+        if (item?.requestId) map.set(item.requestId, item);
+      });
+    }
+    if (booking.cancelRequest?.requestId) {
+      map.set(booking.cancelRequest.requestId, {
+        ...map.get(booking.cancelRequest.requestId),
+        ...booking.cancelRequest,
+      });
+    }
+    return Array.from(map.values());
+  })();
+  const hasPendingCancelRequest =
+    !['Refunded', 'Cancelled'].includes(booking.status) &&
+    (booking.status === 'Cancellation Requested' ||
+      booking.cancelRequest?.status === 'Pending Review');
 
   return (
     <Modal
@@ -83,6 +104,52 @@ export default function ReceiptModal({
           </div>
         )}
 
+        {cancelHistory.length > 0 && (
+          <div className="callout" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <strong style={{ color: 'var(--color-white)' }}>
+              Cancellation Request History ({cancelHistory.length})
+            </strong>
+            {cancelHistory.map((item) => (
+              <div
+                key={item.requestId}
+                style={{
+                  paddingTop: 6,
+                  borderTop: '1px solid var(--color-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 3,
+                  fontSize: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="mono-chip">{item.requestId}</span>
+                  <StatusBadge status={item.status || 'Pending Review'} />
+                </div>
+                {item.reason && (
+                  <div>
+                    <strong>Customer Reason:</strong> {item.reason}
+                  </div>
+                )}
+                {item.rejectionReason && (
+                  <div style={{ color: 'var(--color-rose-soft)' }}>
+                    <strong>Rejection Reason:</strong> {item.rejectionReason}
+                  </div>
+                )}
+                {item.adminNote && (
+                  <div>
+                    <strong>Admin Note:</strong> {item.adminNote}
+                  </div>
+                )}
+                <div style={{ fontSize: 11, color: 'var(--color-slate-400)' }}>
+                  Requested: {item.requestedAt || '—'}
+                  {item.reviewedAt ? ` · Reviewed: ${item.reviewedAt}` : ''}
+                  {item.reviewedBy ? ` · By: ${item.reviewedBy}` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="callout" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="price-box__row">
             <span>Base Amount ({booking.pax} pax)</span>
@@ -103,6 +170,15 @@ export default function ReceiptModal({
         </div>
       </div>
       <div className="modal-footer">
+        {hasPendingCancelRequest && onRequestRejectCancel && (
+          <button
+            type="button"
+            className="btn btn--soft-amber"
+            onClick={() => onRequestRejectCancel(booking)}
+          >
+            Reject Request
+          </button>
+        )}
         {['Paid', 'Confirmed', 'Cancellation Requested'].includes(booking.status) && (
           <button
             type="button"

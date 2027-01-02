@@ -259,6 +259,10 @@
   border-bottom-color: var(--color-amber-border);
 }
 
+.cancel-record-rejection {
+  color: var(--color-rose-soft);
+}
+
 .customer-row__left {
   display: flex;
   align-items: flex-start;

@@ -11,19 +11,29 @@ import Pagination from '@/components/ui/Pagination';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import ReceiptModal from './ReceiptModal';
 import RefundModal from './RefundModal';
+import RejectCancelModal from './RejectCancelModal';
 import { useAdmin } from '@/context/AdminContext';
 import { inr } from '@/utils/formatters';
 
 const PER_PAGE = 5;
 
 export default function PaymentsView() {
-  const { bookings, events, meta, processRefund, cancelPendingBooking, exportBookingsCsv } = useAdmin();
+  const {
+    bookings,
+    events,
+    meta,
+    processRefund,
+    rejectCancelRequest,
+    cancelPendingBooking,
+    exportBookingsCsv,
+  } = useAdmin();
   const paymentStatuses = meta?.paymentFilterStatuses || ['All'];
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
   const [receipt, setReceipt] = useState(null);
   const [refundTarget, setRefundTarget] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
 
   const collected = bookings
@@ -135,6 +145,16 @@ export default function PaymentsView() {
                       Refund: {b.refundDetails.refundId}
                     </div>
                   )}
+                  {!b.eventCancelled &&
+                    b.status !== 'Refunded' &&
+                    b.status !== 'Cancelled' &&
+                    (b.cancelRequest?.status === 'Rejected' ||
+                      (Array.isArray(b.cancelRequestHistory) &&
+                        b.cancelRequestHistory.some((h) => h.status === 'Rejected'))) && (
+                      <div style={{ fontSize: 10, color: 'var(--color-rose-soft)', marginTop: 2 }}>
+                        Cancel Req Rejected (recorded)
+                      </div>
+                    )}
                 </td>
                 <td>
                   <div style={{ fontWeight: 800, color: 'var(--color-white)' }}>{b.customer}</div>
@@ -224,6 +244,10 @@ export default function PaymentsView() {
           setReceipt(null);
           setRefundTarget(b);
         }}
+        onRequestRejectCancel={(b) => {
+          setReceipt(null);
+          setRejectTarget(b);
+        }}
         onRequestCancelPending={(b) => {
           setReceipt(null);
           setCancelTarget(b);
@@ -235,6 +259,17 @@ export default function PaymentsView() {
         eventTitle={refundTarget ? getEventTitle(refundTarget.eventId) : ''}
         onClose={() => setRefundTarget(null)}
         onConfirmRefund={processRefund}
+        onRejectCancel={(b) => {
+          setRefundTarget(null);
+          setRejectTarget(b);
+        }}
+      />
+
+      <RejectCancelModal
+        booking={rejectTarget}
+        eventTitle={rejectTarget ? getEventTitle(rejectTarget.eventId) : ''}
+        onClose={() => setRejectTarget(null)}
+        onConfirmReject={rejectCancelRequest}
       />
 
       <ConfirmModal

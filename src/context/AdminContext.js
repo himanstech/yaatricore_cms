@@ -111,6 +111,8 @@ function normalizeBooking(b) {
     paymentId: b.paymentId || '',
     razorpayOrderId: b.razorpayOrderId || '',
     razorpayPaymentStatus: b.razorpayPaymentStatus || '',
+    cancelRequest: b.cancelRequest || null,
+    cancelRequestHistory: Array.isArray(b.cancelRequestHistory) ? b.cancelRequestHistory : [],
     refundDetails: b.refundDetails || null,
   };
 }
@@ -1055,6 +1057,36 @@ export function AdminProvider({ children }) {
     [bookings, showToast]
   );
 
+  const rejectCancelRequest = useCallback(
+    async (bookingId, { reason = '', note = '' } = {}) => {
+      const cleanReason = String(reason || note || '').trim();
+      if (!cleanReason) {
+        showToast('Reason Required', 'Please provide a reason for rejecting this cancellation.', 'warning');
+        return { ok: false, error: 'Reason is required.' };
+      }
+      try {
+        const res = await bookingsApi.rejectCancelRequest(bookingId, {
+          reason: cleanReason,
+          note: String(note || '').trim(),
+        });
+        const updated = normalizeBooking(res?.data);
+        setBookings((prev) =>
+          prev.map((x) => (x.id === bookingId ? updated || x : x))
+        );
+        showToast(
+          'Cancellation Rejected',
+          res?.message || `Cancellation request for ${bookingId} was rejected and recorded.`,
+          'info'
+        );
+        return { ok: true, data: updated };
+      } catch (err) {
+        showToast('Rejection Failed', err.message, 'error');
+        return { ok: false, error: err.message };
+      }
+    },
+    [showToast]
+  );
+
   const cancelPendingBooking = useCallback(
     async (bookingId) => {
       try {
@@ -1412,6 +1444,7 @@ export function AdminProvider({ children }) {
         deleteEvent,
         markBookingsMessaged,
         processRefund,
+        rejectCancelRequest,
         cancelPendingBooking,
         exportBookingsCsv,
         createBlog,
