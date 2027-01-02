@@ -6,12 +6,11 @@ import AvatarBadge from '@/components/ui/AvatarBadge';
 import { useAdmin } from '@/context/AdminContext';
 
 export default function HostModal({ isOpen, onClose, existing, onSave }) {
-  const { uploadImage, meta } = useAdmin();
-  const cities = Array.isArray(meta?.cities) ? meta.cities : [];
+  const { uploadImage } = useAdmin();
 
   const [draft, setDraft] = useState({
     name: '',
-    role: 'Trip Host',
+    role: '',
     email: '',
     phone: '',
     city: '',
@@ -39,10 +38,10 @@ export default function HostModal({ isOpen, onClose, existing, onSave }) {
     } else {
       setDraft({
         name: '',
-        role: 'Trip Host',
+        role: '',
         email: '',
         phone: '',
-        city: cities[0] || '',
+        city: '',
         bio: '',
         avatarUrl: '',
         avatarPublicId: '',
@@ -76,7 +75,7 @@ export default function HostModal({ isOpen, onClose, existing, onSave }) {
   const hasChanges =
     !existing ||
     draft.name.trim() !== (existing.name || '').trim() ||
-    draft.role.trim() !== (existing.role || 'Trip Host').trim() ||
+    draft.role.trim() !== (existing.role || '').trim() ||
     draft.email.trim() !== (existing.email || '').trim() ||
     draft.phone.trim() !== (existing.phone || '').trim() ||
     draft.city.trim() !== (existing.city || '').trim() ||
@@ -195,17 +194,11 @@ export default function HostModal({ isOpen, onClose, existing, onSave }) {
               <label className="field__label">Base City</label>
               <input
                 type="text"
-                list="host-city-options"
                 className="input"
                 value={draft.city}
                 onChange={(e) => setDraft((prev) => ({ ...prev, city: e.target.value }))}
                 placeholder="e.g. Mumbai"
               />
-              <datalist id="host-city-options">
-                {cities.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
             </div>
             <div className="field">
               <label className="field__label">Status</label>

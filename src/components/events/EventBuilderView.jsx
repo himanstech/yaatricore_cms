@@ -164,10 +164,10 @@ export default function EventBuilderView({ editEventId = null }) {
         nextHours = parsedHM.hours;
         nextMinutes = parsedHM.minutes;
       }
-    } else if (!nextIsSingleDay && (!currentDuration || /(hour|hr|min)/i.test(currentDuration))) {
-      nextDuration = '5D / 4N';
-      nextDays = 5;
-      nextNights = 4;
+    } else if (!nextIsSingleDay && /(hour|hr|min)/i.test(currentDuration)) {
+      nextDuration = '';
+      nextDays = '';
+      nextNights = '';
       nextHours = '';
       nextMinutes = '';
     }
@@ -326,6 +326,18 @@ export default function EventBuilderView({ editEventId = null }) {
       ? formatHoursMinutes(durationHours, durationMinutes) || (draft.duration || '').trim()
       : formatDaysNights(durationDays, durationNights) || (draft.duration || '').trim() || '3D / 2N';
 
+    if (!draft.startDate) {
+      setStep(1);
+      showToast('Start Date Required', 'Please select a Date in Step 1.', 'error');
+      return;
+    }
+
+    if (!isSingleDay && !draft.endDate) {
+      setStep(1);
+      showToast('End Date Required', 'Please select an End Date in Step 1.', 'error');
+      return;
+    }
+
     if (!isSingleDay && draft.startDate && draft.endDate && draft.endDate < draft.startDate) {
       setStep(1);
       showToast('Invalid Dates', 'End date cannot be before start date.', 'error');
@@ -365,6 +377,18 @@ export default function EventBuilderView({ editEventId = null }) {
       .join('\n\n');
 
     const selectedHost = (Array.isArray(hosts) ? hosts : []).find((h) => h.id === draft.hostId);
+
+    if (draft.price === '' || draft.price === null || draft.price === undefined || Number(draft.price) < 0) {
+      setStep(4);
+      showToast('Price Required', 'Please enter a valid Base Price in Step 4.', 'error');
+      return;
+    }
+
+    if (draft.capacity === '' || draft.capacity === null || draft.capacity === undefined || Number(draft.capacity) < 1) {
+      setStep(4);
+      showToast('Capacity Required', 'Please enter a valid Seat Capacity (minimum 1) in Step 4.', 'error');
+      return;
+    }
 
     const payload = {
       ...draft,
@@ -1420,8 +1444,11 @@ export default function EventBuilderView({ editEventId = null }) {
                   min={0}
                   className="input"
                   style={{ fontWeight: 800 }}
-                  value={draft.price}
-                  onChange={(e) => update({ price: Number(e.target.value) || 0 })}
+                  value={draft.price ?? ''}
+                  onChange={(e) =>
+                    update({ price: e.target.value === '' ? '' : Number(e.target.value) || 0 })
+                  }
+                  placeholder="e.g. 12500"
                 />
               </div>
               <div className="field">
@@ -1431,8 +1458,11 @@ export default function EventBuilderView({ editEventId = null }) {
                   min={1}
                   className="input"
                   style={{ fontWeight: 800 }}
-                  value={draft.capacity}
-                  onChange={(e) => update({ capacity: Number(e.target.value) || 1 })}
+                  value={draft.capacity ?? ''}
+                  onChange={(e) =>
+                    update({ capacity: e.target.value === '' ? '' : Math.max(1, Number(e.target.value) || 1) })
+                  }
+                  placeholder="e.g. 16"
                 />
               </div>
             </div>
