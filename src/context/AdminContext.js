@@ -19,6 +19,11 @@ import {
   testimonialsApi,
 } from '@/lib/api';
 import {
+  disconnectAdminSocket,
+  getAdminSocket,
+  syncAdminSocketAuth,
+} from '@/lib/socket';
+import {
   getFeaturedScopeCount,
   isSingleDayCategory,
   MAX_FEATURED_LIMIT,
@@ -321,6 +326,244 @@ export function AdminProvider({ children }) {
     };
   }, [loadAllData]);
 
+  // Real-time Socket.IO sync for authenticated CMS admin
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const socket = getAdminSocket();
+    if (!socket) return;
+    syncAdminSocketAuth(getAdminToken());
+
+    let dashTimer = null;
+    const refreshDashboard = () => {
+      if (dashTimer) clearTimeout(dashTimer);
+      dashTimer = setTimeout(() => {
+        dashboardApi
+          .getOverview()
+          .then((res) => {
+            if (res?.data) setDashboard(res.data);
+          })
+          .catch(() => {});
+      }, 300);
+    };
+
+    const upsertById = (prev, item) => {
+      if (!item || !item.id) return prev;
+      const idx = prev.findIndex((x) => x.id === item.id);
+      if (idx === -1) return [item, ...prev];
+      const next = [...prev];
+      next[idx] = { ...next[idx], ...item };
+      return next;
+    };
+
+    const onEventCreated = (raw) => {
+      const ev = normalizeEvent(raw);
+      setEvents((prev) => upsertById(prev, ev));
+    };
+    const onEventUpdated = (raw) => {
+      const ev = normalizeEvent(raw);
+      setEvents((prev) => upsertById(prev, ev));
+    };
+    const onEventDeleted = ({ id } = {}) => {
+      if (!id) return;
+      setEvents((prev) => prev.filter((e) => e.id !== id));
+    };
+
+    const onHostCreated = (raw) => {
+      const h = { ...raw, id: raw.id || raw._id };
+      setHosts((prev) => upsertById(prev, h));
+    };
+    const onHostUpdated = (raw) => {
+      const h = { ...raw, id: raw.id || raw._id };
+      setHosts((prev) => upsertById(prev, h));
+      if (h.name) {
+        setEvents((prev) =>
+          prev.map((ev) => (ev.hostId === h.id ? { ...ev, hostName: h.name } : ev))
+        );
+      }
+    };
+    const onHostDeleted = ({ id } = {}) => {
+      if (!id) return;
+      setHosts((prev) => prev.filter((h) => h.id !== id));
+      setEvents((prev) =>
+        prev.map((ev) => (ev.hostId === id ? { ...ev, host: null, hostId: '', hostName: '' } : ev))
+      );
+    };
+
+    const onCityCreated = (raw) => {
+      const c = { ...raw, id: raw.id || raw._id };
+      setCities((prev) => upsertById(prev, c));
+    };
+    const onCityUpdated = (raw) => {
+      const c = { ...raw, id: raw.id || raw._id };
+      setCities((prev) => upsertById(prev, c));
+    };
+    const onCityDeleted = ({ id, name } = {}) => {
+      setCities((prev) => prev.filter((c) => c.id !== id && c.name !== name));
+    };
+
+    const onBookingCreated = (raw) => {
+      const b = normalizeBooking(raw);
+      setBookings((prev) => {
+        const existed = prev.some((x) => x.id === b.id);
+        if (!existed) {
+          showToast('New Booking!', `${b.customer} booked ${b.eventTitle} (${b.pax} pax).`, 'success');
+        }
+        return upsertById(prev, b);
+      });
+    };
+    const onBookingUpdated = (raw) => {
+      const b = normalizeBooking(raw);
+      setBookings((prev) => upsertById(prev, b));
+      if (b.status === 'Cancellation Requested') {
+        showToast('Cancellation Request', `${b.id} (${b.customer}) requested cancellation.`, 'warning');
+      }
+    };
+    const onBookingDeleted = ({ id } = {}) => {
+      if (!id) return;
+      setBookings((prev) => prev.filter((b) => b.id !== id));
+    };
+    const onBookingMessaged = ({ bookingIds = [], sentAt, field } = {}) => {
+      if (!bookingIds.length || !field) return;
+      setBookings((prev) =>
+        prev.map((b) => (bookingIds.includes(b.id) ? { ...b, [field]: sentAt } : b))
+      );
+    };
+
+    const onBlogCreated = (raw) => setBlogs((prev) => upsertById(prev, normalizeBlog(raw)));
+    const onBlogUpdated = (raw) => setBlogs((prev) => upsertById(prev, normalizeBlog(raw)));
+    const onBlogDeleted = ({ id } = {}) => {
+      if (!id) return;
+      setBlogs((prev) => prev.filter((b) => b.id !== id));
+    };
+
+    const onFaqUpdated = () => {
+      faqsApi
+        .list()
+        .then((res) => {
+          if (Array.isArray(res?.tabs)) setFaqTabs(res.tabs);
+          if (Array.isArray(res?.data)) setFaqs(res.data.map(normalizeFaq));
+        })
+        .catch(() => {});
+    };
+
+    const onTestimonialCreated = (raw) =>
+      setTestimonials((prev) => upsertById(prev, normalizeTestimonial(raw)));
+    const onTestimonialUpdated = (raw) =>
+      setTestimonials((prev) => upsertById(prev, normalizeTestimonial(raw)));
+    const onTestimonialDeleted = ({ id } = {}) => {
+      if (!id) return;
+      setTestimonials((prev) => prev.filter((t) => t.id !== id));
+    };
+
+    const onLeadCreated = (raw) => {
+      const l = normalizeLead(raw);
+      setLeads((prev) => {
+        const existed = prev.some((x) => x.id === l.id);
+        if (!existed) {
+          showToast('New Custom Trip Lead', `${l.fullName} → ${l.destination} (${l.travellers} pax).`, 'info');
+        }
+        return upsertById(prev, l);
+      });
+    };
+    const onLeadUpdated = (raw) => setLeads((prev) => upsertById(prev, normalizeLead(raw)));
+    const onLeadDeleted = ({ id } = {}) => {
+      if (!id) return;
+      setLeads((prev) => prev.filter((l) => l.id !== id));
+    };
+
+    const onSupportCreated = (raw) => {
+      const t = normalizeTicket(raw);
+      setSupportTickets((prev) => {
+        const existed = prev.some((x) => x.id === t.id);
+        if (!existed) {
+          showToast('New Support Ticket', `${t.id}: ${t.subject}`, 'info');
+        }
+        return upsertById(prev, t);
+      });
+    };
+    const onSupportUpdated = (raw) =>
+      setSupportTickets((prev) => upsertById(prev, normalizeTicket(raw)));
+    const onSupportDeleted = ({ id } = {}) => {
+      if (!id) return;
+      setSupportTickets((prev) => prev.filter((t) => t.id !== id));
+    };
+
+    const onMediaCreated = (raw) => {
+      if (!raw?.id) return;
+      setMediaItems((prev) => upsertById(prev, raw));
+    };
+    const onMediaDeleted = ({ id, publicId } = {}) => {
+      setMediaItems((prev) =>
+        prev.filter((m) => (id ? m.id !== id : true) && (publicId ? m.publicId !== publicId : true))
+      );
+    };
+
+    socket.on('event:created', onEventCreated);
+    socket.on('event:updated', onEventUpdated);
+    socket.on('event:deleted', onEventDeleted);
+    socket.on('host:created', onHostCreated);
+    socket.on('host:updated', onHostUpdated);
+    socket.on('host:deleted', onHostDeleted);
+    socket.on('city:created', onCityCreated);
+    socket.on('city:updated', onCityUpdated);
+    socket.on('city:deleted', onCityDeleted);
+    socket.on('booking:created', onBookingCreated);
+    socket.on('booking:updated', onBookingUpdated);
+    socket.on('booking:deleted', onBookingDeleted);
+    socket.on('booking:messaged', onBookingMessaged);
+    socket.on('blog:created', onBlogCreated);
+    socket.on('blog:updated', onBlogUpdated);
+    socket.on('blog:deleted', onBlogDeleted);
+    socket.on('faq:updated', onFaqUpdated);
+    socket.on('faqTab:updated', onFaqUpdated);
+    socket.on('testimonial:created', onTestimonialCreated);
+    socket.on('testimonial:updated', onTestimonialUpdated);
+    socket.on('testimonial:deleted', onTestimonialDeleted);
+    socket.on('lead:created', onLeadCreated);
+    socket.on('lead:updated', onLeadUpdated);
+    socket.on('lead:deleted', onLeadDeleted);
+    socket.on('support:created', onSupportCreated);
+    socket.on('support:updated', onSupportUpdated);
+    socket.on('support:deleted', onSupportDeleted);
+    socket.on('media:created', onMediaCreated);
+    socket.on('media:deleted', onMediaDeleted);
+    socket.on('dashboard:refresh', refreshDashboard);
+
+    return () => {
+      if (dashTimer) clearTimeout(dashTimer);
+      socket.off('event:created', onEventCreated);
+      socket.off('event:updated', onEventUpdated);
+      socket.off('event:deleted', onEventDeleted);
+      socket.off('host:created', onHostCreated);
+      socket.off('host:updated', onHostUpdated);
+      socket.off('host:deleted', onHostDeleted);
+      socket.off('city:created', onCityCreated);
+      socket.off('city:updated', onCityUpdated);
+      socket.off('city:deleted', onCityDeleted);
+      socket.off('booking:created', onBookingCreated);
+      socket.off('booking:updated', onBookingUpdated);
+      socket.off('booking:deleted', onBookingDeleted);
+      socket.off('booking:messaged', onBookingMessaged);
+      socket.off('blog:created', onBlogCreated);
+      socket.off('blog:updated', onBlogUpdated);
+      socket.off('blog:deleted', onBlogDeleted);
+      socket.off('faq:updated', onFaqUpdated);
+      socket.off('faqTab:updated', onFaqUpdated);
+      socket.off('testimonial:created', onTestimonialCreated);
+      socket.off('testimonial:updated', onTestimonialUpdated);
+      socket.off('testimonial:deleted', onTestimonialDeleted);
+      socket.off('lead:created', onLeadCreated);
+      socket.off('lead:updated', onLeadUpdated);
+      socket.off('lead:deleted', onLeadDeleted);
+      socket.off('support:created', onSupportCreated);
+      socket.off('support:updated', onSupportUpdated);
+      socket.off('support:deleted', onSupportDeleted);
+      socket.off('media:created', onMediaCreated);
+      socket.off('media:deleted', onMediaDeleted);
+      socket.off('dashboard:refresh', refreshDashboard);
+    };
+  }, [isAuthenticated, showToast]);
+
   // Prevent browser opening dropped files outside dropzone
   useEffect(() => {
     const prevent = (e) => e.preventDefault();
@@ -337,7 +580,10 @@ export function AdminProvider({ children }) {
     async (email, password) => {
       try {
         const res = await adminAuthApi.login(email, password);
-        if (res?.token) setAdminToken(res.token);
+        if (res?.token) {
+          setAdminToken(res.token);
+          syncAdminSocketAuth(res.token);
+        }
         const normalized = normalizeAdmin(res?.admin);
         setUserEmail(normalized.userEmail || email);
         setProfile(normalized.profile);
@@ -357,6 +603,7 @@ export function AdminProvider({ children }) {
       await adminAuthApi.logout();
     } catch {}
     setAdminToken(null);
+    disconnectAdminSocket();
     setIsAuthenticated(false);
     setUserEmail('');
     setProfile(EMPTY_PROFILE);
