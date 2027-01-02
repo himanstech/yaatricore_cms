@@ -82,6 +82,7 @@ export default function EventBuilderView({ editEventId = null }) {
           : [],
     };
   });
+  const [initialSnapshot] = useState(() => JSON.stringify(draft));
   const [step, setStep] = useState(1);
   const [newInc, setNewInc] = useState('');
   const [newExc, setNewExc] = useState('');
@@ -117,6 +118,7 @@ export default function EventBuilderView({ editEventId = null }) {
   };
 
   const isEdit = Boolean(existing);
+  const hasChanges = !isEdit || JSON.stringify(draft) !== initialSnapshot;
   const isSingleDay = isSingleDayCategory(draft.category);
   const hint = subcategoryHints[draft.subcategory] || 'Add helpful details for guests.';
   const featuredScopeCity = isSingleDay ? (draft.city || draft.departureCity || '').trim() : '';
@@ -282,6 +284,7 @@ export default function EventBuilderView({ editEventId = null }) {
   };
 
   const handleSubmit = async () => {
+    if (isEdit && !hasChanges) return;
     if (!draft.title.trim()) {
       setStep(1);
       showToast('Title Required', 'Please enter a Title in Step 1.', 'error');
@@ -1527,7 +1530,13 @@ export default function EventBuilderView({ editEventId = null }) {
               Next Step →
             </button>
           ) : (
-            <button type="button" className="btn btn--emerald btn--lg" onClick={handleSubmit}>
+            <button
+              type="button"
+              className="btn btn--emerald btn--lg"
+              disabled={isEdit && !hasChanges}
+              title={isEdit && !hasChanges ? 'No changes to save' : undefined}
+              onClick={handleSubmit}
+            >
               {isEdit ? 'Save Changes' : 'Create Event'}
             </button>
           )}

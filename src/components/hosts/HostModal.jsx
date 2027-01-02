@@ -73,9 +73,20 @@ export default function HostModal({ isOpen, onClose, existing, onSave }) {
     }
   };
 
+  const hasChanges =
+    !existing ||
+    draft.name.trim() !== (existing.name || '').trim() ||
+    draft.role.trim() !== (existing.role || 'Trip Host').trim() ||
+    draft.email.trim() !== (existing.email || '').trim() ||
+    draft.phone.trim() !== (existing.phone || '').trim() ||
+    draft.city.trim() !== (existing.city || '').trim() ||
+    draft.bio.trim() !== (existing.bio || '').trim() ||
+    (draft.avatarUrl || '') !== (existing.avatarUrl || '') ||
+    draft.status !== (existing.status || 'Active');
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!draft.name.trim()) return;
+    if (!draft.name.trim() || !hasChanges) return;
     setSaving(true);
     try {
       const ok = await onSave(existing?.id || null, {
@@ -225,7 +236,12 @@ export default function HostModal({ isOpen, onClose, existing, onSave }) {
           <button type="button" className="btn btn--secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn--primary" disabled={saving}>
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={saving || (Boolean(existing) && !hasChanges)}
+            title={existing && !hasChanges ? 'No changes to save' : undefined}
+          >
             {saving ? 'Saving...' : existing ? 'Save Changes' : 'Add Host'}
           </button>
         </div>

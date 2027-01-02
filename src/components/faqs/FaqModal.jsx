@@ -18,9 +18,15 @@ export default function FaqModal({ isOpen, onClose, tabs, existing, defaultTab, 
     }
   }, [isOpen, existing, defaultTab, tabs]);
 
+  const hasChanges =
+    !existing ||
+    tab !== (existing.tab || defaultTab || tabs[0] || '') ||
+    q.trim() !== (existing.q || '').trim() ||
+    a.trim() !== (existing.a || '').trim();
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!q.trim() || !a.trim()) return;
+    if (!q.trim() || !a.trim() || !hasChanges) return;
     onSave(existing?.id || null, { tab, q: q.trim(), a: a.trim() });
     onClose();
   };
@@ -70,7 +76,12 @@ export default function FaqModal({ isOpen, onClose, tabs, existing, defaultTab, 
           <button type="button" className="btn btn--secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn--primary">
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={Boolean(existing) && !hasChanges}
+            title={existing && !hasChanges ? 'No changes to save' : undefined}
+          >
             {existing ? 'Save Changes' : 'Add FAQ'}
           </button>
         </div>

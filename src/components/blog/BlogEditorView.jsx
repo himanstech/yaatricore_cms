@@ -49,6 +49,8 @@ export default function BlogEditorView({ editBlogId = null }) {
       ? JSON.parse(JSON.stringify(existing))
       : defaultBlogDraft(profile.adminName || '')
   );
+  const [initialSnapshot] = useState(() => JSON.stringify(draft));
+  const hasChanges = !existing || JSON.stringify(draft) !== initialSnapshot;
   const [slugManual, setSlugManual] = useState(Boolean(existing));
   const [mediaOpen, setMediaOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -113,6 +115,7 @@ export default function BlogEditorView({ editBlogId = null }) {
       showToast('Title Required', 'Please enter a blog title.', 'error');
       return;
     }
+    if (existing && !hasChanges && status === existing.status) return;
     const payload = { ...draft, title: draft.title.trim(), status };
     if (existing) {
       const ok = await updateBlog(existing.id, payload);
@@ -129,10 +132,22 @@ export default function BlogEditorView({ editBlogId = null }) {
       subtitle="2-column article composer with live SEO optimizer"
       actions={
         <>
-          <button type="button" className="btn btn--secondary" onClick={() => save('Draft')}>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={Boolean(existing) && !hasChanges && existing.status === 'Draft'}
+            title={existing && !hasChanges && existing.status === 'Draft' ? 'No changes to save' : undefined}
+            onClick={() => save('Draft')}
+          >
             Save Draft
           </button>
-          <button type="button" className="btn btn--emerald" onClick={() => save('Published')}>
+          <button
+            type="button"
+            className="btn btn--emerald"
+            disabled={Boolean(existing) && !hasChanges && existing.status === 'Published'}
+            title={existing && !hasChanges && existing.status === 'Published' ? 'No changes to save' : undefined}
+            onClick={() => save('Published')}
+          >
             Publish
           </button>
         </>

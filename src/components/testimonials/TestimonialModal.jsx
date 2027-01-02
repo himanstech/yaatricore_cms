@@ -93,9 +93,23 @@ export default function TestimonialModal({ isOpen, onClose, existing, events, on
     } catch {}
   };
 
+  const initialCategory = existing
+    ? events.find((e) => e.id === existing.eventId)?.category || existing.category || categories[0]
+    : '';
+
+  const hasChanges =
+    !existing ||
+    draft.quote.trim() !== (existing.quote || '').trim() ||
+    draft.customerName.trim() !== (existing.customerName || '').trim() ||
+    (draft.avatarType || 'female') !== (existing.avatarType || 'female') ||
+    (draft.avatarUrl || '') !== (existing.avatarUrl || '') ||
+    draft.category !== initialCategory ||
+    (draft.eventId || '') !== (existing.eventId || '') ||
+    (draft.status || 'Published') !== (existing.status || 'Published');
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!draft.quote.trim() || !draft.customerName.trim()) return;
+    if (!draft.quote.trim() || !draft.customerName.trim() || !hasChanges) return;
     const linked = events.find((ev) => ev.id === draft.eventId);
     onSave(existing?.id || null, {
       ...draft,
@@ -231,7 +245,12 @@ export default function TestimonialModal({ isOpen, onClose, existing, events, on
           <button type="button" className="btn btn--secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn--primary">
+          <button
+            type="submit"
+            className="btn btn--primary"
+            disabled={Boolean(existing) && !hasChanges}
+            title={existing && !hasChanges ? 'No changes to save' : undefined}
+          >
             {existing ? 'Save Changes' : 'Add Testimonial'}
           </button>
         </div>

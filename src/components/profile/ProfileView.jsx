@@ -24,8 +24,16 @@ export default function ProfileView() {
     setEditing(true);
   };
 
+  const hasChanges =
+    !editing ||
+    adminName.trim() !== (profile.adminName || '').trim() ||
+    gender !== profile.gender ||
+    email.trim() !== (userEmail || '').trim() ||
+    phone.trim() !== (profile.phone || '').trim();
+
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!hasChanges) return;
     const res = await updateProfile({
       adminName: adminName.trim(),
       gender,
@@ -192,7 +200,12 @@ export default function ProfileView() {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn btn--primary">
+              <button
+                type="submit"
+                className="btn btn--primary"
+                disabled={!hasChanges}
+                title={!hasChanges ? 'No changes to save' : undefined}
+              >
                 Save Changes
               </button>
             </div>

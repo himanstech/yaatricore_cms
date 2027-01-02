@@ -71,9 +71,15 @@ export default function CitiesView() {
     setModalOpen(true);
   };
 
+  const hasCityChanges =
+    !editing ||
+    form.name.trim() !== (editing.name || '').trim() ||
+    form.state.trim() !== (editing.state || '').trim() ||
+    Boolean(form.active) !== (editing.active !== false);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || !hasCityChanges) return;
     setSaving(true);
     const payload = {
       name: form.name.trim(),
@@ -316,7 +322,12 @@ export default function CitiesView() {
             >
               Cancel
             </button>
-            <button type="submit" className="btn btn--primary" disabled={saving}>
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={saving || (Boolean(editing) && !hasCityChanges)}
+              title={editing && !hasCityChanges ? 'No changes to save' : undefined}
+            >
               {saving ? 'Saving...' : editing ? 'Save Changes' : 'Add City'}
             </button>
           </div>
