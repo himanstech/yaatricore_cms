@@ -3,13 +3,14 @@
 import './PaymentsView.css';
 
 import { useMemo, useState } from 'react';
-import { RotateCcw, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import AdminShell from '@/components/layout/AdminShell';
 import KpiCard from '@/components/ui/KpiCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Pagination from '@/components/ui/Pagination';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import ReceiptModal from './ReceiptModal';
+import RefundModal from './RefundModal';
 import { useAdmin } from '@/context/AdminContext';
 import { inr } from '@/utils/formatters';
 
@@ -26,7 +27,7 @@ export default function PaymentsView() {
   const [cancelTarget, setCancelTarget] = useState(null);
 
   const collected = bookings
-    .filter((b) => b.status === 'Paid')
+    .filter((b) => ['Paid', 'Confirmed'].includes(b.status))
     .reduce((s, b) => s + b.totalAmount, 0);
   const pending = bookings
     .filter((b) => b.status === 'Pending')
@@ -129,6 +130,11 @@ export default function PaymentsView() {
                   <div style={{ fontSize: 10, color: 'var(--color-slate-500)', marginTop: 4 }}>
                     {b.paymentId}
                   </div>
+                  {b.refundDetails?.refundId && b.refundDetails.refundId !== 'NO_REFUND' && (
+                    <div style={{ fontSize: 10, color: 'var(--color-amber)', marginTop: 2 }}>
+                      Refund: {b.refundDetails.refundId}
+                    </div>
+                  )}
                 </td>
                 <td>
                   <div style={{ fontWeight: 800, color: 'var(--color-white)' }}>{b.customer}</div>
@@ -224,81 +230,11 @@ export default function PaymentsView() {
         }}
       />
 
-      <ConfirmModal
-        isOpen={Boolean(refundTarget)}
+      <RefundModal
+        booking={refundTarget}
+        eventTitle={refundTarget ? getEventTitle(refundTarget.eventId) : ''}
         onClose={() => setRefundTarget(null)}
-        onConfirm={() => {
-          processRefund(refundTarget.id);
-          setRefundTarget(null);
-        }}
-        eyebrow="Refund Review"
-        title="Issue Full Refund?"
-        message={
-          refundTarget ? (
-            <>
-              Review booking details below before refunding{' '}
-              <strong>{inr(refundTarget.totalAmount)}</strong> to{' '}
-              <strong>{refundTarget.customer}</strong>.
-            </>
-          ) : null
-        }
-        details={
-          refundTarget ? (
-            <>
-              <div className="confirm-detail-card">
-                <div className="confirm-detail-card__title">Booking &amp; Customer</div>
-                <div className="confirm-detail-row">
-                  <span>Booking ID</span>
-                  <strong>{refundTarget.id}</strong>
-                </div>
-                {refundTarget.paymentId && (
-                  <div className="confirm-detail-row">
-                    <span>Payment ID</span>
-                    <strong>{refundTarget.paymentId}</strong>
-                  </div>
-                )}
-                <div className="confirm-detail-row">
-                  <span>Customer</span>
-                  <strong>{refundTarget.customer}</strong>
-                </div>
-                {refundTarget.email && (
-                  <div className="confirm-detail-row">
-                    <span>Email</span>
-                    <span>{refundTarget.email}</span>
-                  </div>
-                )}
-                <div className="confirm-detail-row">
-                  <span>Seats to Free</span>
-                  <strong>{refundTarget.pax} pax</strong>
-                </div>
-              </div>
-              <div className="confirm-detail-card">
-                <div className="confirm-detail-card__title">Refund Breakdown</div>
-                <div className="confirm-detail-row">
-                  <span>Base Amount ({refundTarget.pax} pax)</span>
-                  <span>{inr(refundTarget.baseAmount)}</span>
-                </div>
-                <div className="confirm-detail-row">
-                  <span>GST (5%)</span>
-                  <span>{inr(refundTarget.gstAmount)}</span>
-                </div>
-                <div className="confirm-detail-total">
-                  <span>Total Refund</span>
-                  <span className="confirm-detail-total__val">
-                    {inr(refundTarget.totalAmount)}
-                  </span>
-                </div>
-              </div>
-              <div className="callout callout--danger">
-                This will mark the payment as <strong>Refunded</strong> and free up{' '}
-                <strong>{refundTarget.pax}</strong> seat(s).
-              </div>
-            </>
-          ) : null
-        }
-        confirmLabel="Yes, Issue Refund"
-        tone="danger"
-        icon={<RotateCcw size={18} strokeWidth={2.2} />}
+        onConfirmRefund={processRefund}
       />
 
       <ConfirmModal

@@ -155,6 +155,8 @@ export const bookingsApi = {
   },
   refund: (id, payload = {}) =>
     apiRequest(`/api/bookings/${encodeURIComponent(id)}/refund`, { method: 'POST', body: payload }),
+  getRefundPreview: (id) =>
+    apiRequest(`/api/bookings/${encodeURIComponent(id)}/refund-preview`),
   updateStatus: (id, status) =>
     apiRequest(`/api/bookings/${encodeURIComponent(id)}/status`, {
       method: 'PATCH',
@@ -166,6 +168,15 @@ export const bookingsApi = {
       body: { bookingIds, channel, subject, message },
     }),
   remove: (id) => apiRequest(`/api/bookings/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export const paymentsApi = {
+  getConfig: () => apiRequest('/api/payments/config', { token: null }),
+  getRefundPolicy: () => apiRequest('/api/payments/refund-policy', { token: null }),
+  getPaymentDetails: (paymentId) =>
+    apiRequest(`/api/payments/${encodeURIComponent(paymentId)}`),
+  getRefundStatus: (refundId) =>
+    apiRequest(`/api/payments/refunds/${encodeURIComponent(refundId)}`),
 };
 
 export const blogsApi = {

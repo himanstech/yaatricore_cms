@@ -108,6 +108,10 @@ function normalizeBooking(b) {
     baseAmount: Number(b.baseAmount || 0),
     gstAmount: Number(b.gstAmount || 0),
     totalAmount: Number(b.totalAmount || 0),
+    paymentId: b.paymentId || '',
+    razorpayOrderId: b.razorpayOrderId || '',
+    razorpayPaymentStatus: b.razorpayPaymentStatus || '',
+    refundDetails: b.refundDetails || null,
   };
 }
 
@@ -1007,28 +1011,45 @@ export function AdminProvider({ children }) {
   );
 
   const processRefund = useCallback(
-    async (bookingId) => {
+    async (bookingId, options = {}) => {
       const b = bookings.find((x) => x.id === bookingId);
-      if (!b) return;
+      if (!b) return { ok: false };
+      const refundAmount =
+        options.amount !== undefined && options.amount !== null && options.amount !== ''
+          ? Number(options.amount)
+          : b.totalAmount;
       try {
         const res = await bookingsApi.refund(bookingId, {
-          amount: b.totalAmount,
-          note: 'Approved full refund',
+          amount: refundAmount,
+          note: options.note || (refundAmount > 0 ? 'Approved refund' : 'Cancelled under non-refundable policy'),
+          speed: options.speed || 'normal',
+          mode: options.mode || 'full',
+          usePolicy: Boolean(options.usePolicy),
         });
         const updated = normalizeBooking(res?.data);
         setBookings((prev) =>
           prev.map((x) =>
             x.id === bookingId
-              ? updated || { ...x, status: 'Refunded', eventCancelled: true }
+              ? updated || {
+                  ...x,
+                  status: refundAmount > 0 ? 'Refunded' : 'Cancelled',
+                  eventCancelled: true,
+                }
               : x
           )
         );
         // Refresh events so seatsLeft stays in sync
         const evRes = await eventsApi.list();
         if (Array.isArray(evRes?.data)) setEvents(evRes.data.map(normalizeEvent));
-        showToast('Refund Issued & Cancelled', res?.message || 'Refund processed.', 'warning');
+        showToast(
+          refundAmount > 0 ? 'Refund Issued via Razorpay' : 'Booking Cancelled',
+          res?.message || 'Refund processed.',
+          'warning'
+        );
+        return { ok: true, data: updated };
       } catch (err) {
         showToast('Refund Failed', err.message, 'error');
+        return { ok: false, error: err.message };
       }
     },
     [bookings, showToast]

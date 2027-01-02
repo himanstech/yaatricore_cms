@@ -35,12 +35,53 @@ export default function ReceiptModal({
             <strong>Event:</strong> {eventTitle}
           </div>
           <div>
-            <strong>Payment ID:</strong> <span className="mono-chip">{booking.paymentId}</span>
+            <strong>Payment ID:</strong> <span className="mono-chip">{booking.paymentId || '—'}</span>
           </div>
+          {booking.razorpayOrderId && (
+            <div>
+              <strong>Order ID:</strong> <span className="mono-chip">{booking.razorpayOrderId}</span>
+            </div>
+          )}
           <div>
             <strong>Method:</strong> {booking.method} · {fmtDate(booking.date)}
           </div>
+          {booking.razorpayPaymentStatus && (
+            <div>
+              <strong>Gateway Status:</strong> {booking.razorpayPaymentStatus}
+            </div>
+          )}
         </div>
+
+        {booking.refundDetails && (
+          <div className="callout callout--amber" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <strong style={{ color: 'var(--color-white)' }}>Refund Details</strong>
+            {booking.refundDetails.refundId && (
+              <div>
+                <strong>Refund ID:</strong>{' '}
+                <span className="mono-chip">{booking.refundDetails.refundId}</span>
+              </div>
+            )}
+            <div>
+              <strong>Refunded:</strong> {inr(booking.refundDetails.amount || 0)} (
+              {booking.refundDetails.percentage ?? 100}%)
+            </div>
+            {booking.refundDetails.policyTier && (
+              <div>
+                <strong>Policy Tier:</strong> {booking.refundDetails.policyTier}
+              </div>
+            )}
+            {booking.refundDetails.status && (
+              <div>
+                <strong>Status:</strong> {booking.refundDetails.status}
+              </div>
+            )}
+            {booking.refundDetails.note && (
+              <div>
+                <strong>Note:</strong> {booking.refundDetails.note}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="callout" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="price-box__row">
@@ -62,7 +103,7 @@ export default function ReceiptModal({
         </div>
       </div>
       <div className="modal-footer">
-        {booking.status === 'Paid' && (
+        {['Paid', 'Confirmed', 'Cancellation Requested'].includes(booking.status) && (
           <button
             type="button"
             className="btn btn--soft-danger"
